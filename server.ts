@@ -964,6 +964,9 @@ async function startServer() {
           expiresAt: now + ABSOLUTE_SESSION_TTL_MS,
           ipMasked: maskIp(ip),
           userAgentShort: currentSession.userAgentShort,
+          role: currentSession.role || 'super_admin',
+          isPrimary: currentSession.isPrimary ?? true,
+          email: currentSession.email || PRIMARY_SUPER_ADMIN_EMAIL,
         },
       };
 

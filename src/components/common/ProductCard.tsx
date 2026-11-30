@@ -103,6 +103,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onSelect }) =
         <div>
           <span className="text-[10px] sm:text-[11px] font-bold text-rose-800 bg-rose-50 px-1.5 py-0.5 rounded-md inline-block mb-1 truncate max-w-full">
             {product.categoryName || 'منتجات عامة'}
+            {product.subcategoryName ? ` · ${product.subcategoryName}` : ''}
           </span>
 
           <h3 className="text-xs sm:text-sm font-bold text-gray-900 line-clamp-2 leading-snug group-hover:text-rose-800 transition-colors h-8 sm:h-10">

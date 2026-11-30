@@ -101,6 +101,9 @@ export interface Product {
   discountPercentage?: number;
   categoryId: string;
   categoryName: string;
+  mainCategoryId?: string;
+  subcategoryId?: string;
+  subcategoryName?: string;
   brand?: string;
   sellerName?: string;
   sku?: string;
@@ -125,6 +128,8 @@ export interface Category {
   description?: string;
   image: string;
   icon?: string;
+  parentId?: string;
+  slug?: string;
   order: number;
   active: boolean;
 }

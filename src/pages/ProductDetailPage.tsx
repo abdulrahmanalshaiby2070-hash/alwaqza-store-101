@@ -24,7 +24,7 @@ import {
   getFriendlyFirestoreErrorMessage,
   OperationType,
 } from '../lib/firebase';
-import { Order, Product, ProductReview } from '../types';
+import { Category, Order, Product, ProductReview } from '../types';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { ProductCard } from '../components/common/ProductCard';
@@ -34,6 +34,8 @@ import { ImageUploader } from '../components/common/ImageUploader';
 interface ProductDetailPageProps {
   product: Product;
   allProducts: Product[];
+  categories?: Category[];
+  onSelectCategory?: (categoryId: string, subcategoryId?: string | null) => void;
   onSelectProduct: (product: Product) => void;
   setCurrentTab: (tab: string) => void;
   onOpenAuth?: () => void;
@@ -42,6 +44,8 @@ interface ProductDetailPageProps {
 export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
   product,
   allProducts,
+  categories = [],
+  onSelectCategory,
   onSelectProduct,
   setCurrentTab,
   onOpenAuth,
@@ -138,9 +142,15 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
     currentUser && reviews.some((r) => r.userId === currentUser.uid)
   );
 
-  // Similar products (same category)
+  const productMainCatId = product.mainCategoryId || product.categoryId;
+
+  // Similar products (same main category)
   const similarProducts = allProducts
-    .filter((p) => p.categoryId === product.categoryId && p.id !== product.id)
+    .filter(
+      (p) =>
+        p.id !== product.id &&
+        (p.mainCategoryId || p.categoryId) === productMainCatId
+    )
     .slice(0, 4);
 
   // Recommended products (other categories, featured or bestSeller)
@@ -148,7 +158,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
     .filter(
       (p) =>
         p.id !== product.id &&
-        p.categoryId !== product.categoryId &&
+        (p.mainCategoryId || p.categoryId) !== productMainCatId &&
         (p.featured || p.bestSeller)
     )
     .slice(0, 4);
@@ -309,9 +319,42 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
           <div>
             <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-xs font-bold text-rose-800 bg-rose-50 px-3 py-1 rounded-lg">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const targetMain =
+                      product.mainCategoryId ||
+                      categories.find((c) => c.id === product.categoryId)?.parentId ||
+                      product.categoryId;
+                    if (onSelectCategory && targetMain) {
+                      onSelectCategory(targetMain);
+                    } else {
+                      setCurrentTab('products');
+                    }
+                  }}
+                  className="text-xs font-bold text-rose-800 bg-rose-50 hover:bg-rose-100 px-3 py-1 rounded-lg cursor-pointer transition-colors"
+                >
                   {product.categoryName}
-                </span>
+                </button>
+                {product.subcategoryName && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const targetMain =
+                        product.mainCategoryId ||
+                        categories.find((c) => c.id === product.subcategoryId)?.parentId ||
+                        product.categoryId;
+                      if (onSelectCategory && targetMain) {
+                        onSelectCategory(targetMain, product.subcategoryId || null);
+                      } else {
+                        setCurrentTab('products');
+                      }
+                    }}
+                    className="text-xs font-bold text-amber-900 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2.5 py-1 rounded-lg cursor-pointer transition-colors"
+                  >
+                    {product.subcategoryName}
+                  </button>
+                )}
                 {product.brand && (
                   <span className="text-xs font-bold text-gray-600 bg-gray-100 px-2.5 py-1 rounded-lg flex items-center gap-1">
                     <Tag className="w-3 h-3" />

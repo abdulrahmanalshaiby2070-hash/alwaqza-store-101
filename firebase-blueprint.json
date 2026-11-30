@@ -85,6 +85,9 @@
         "discountPercentage": { "type": "number" },
         "categoryId": { "type": "string", "maxLength": 128 },
         "categoryName": { "type": "string", "maxLength": 128 },
+        "mainCategoryId": { "type": "string", "maxLength": 128 },
+        "subcategoryId": { "type": "string", "maxLength": 128 },
+        "subcategoryName": { "type": "string", "maxLength": 128 },
         "brand": { "type": "string", "maxLength": 128 },
         "sellerName": { "type": "string", "maxLength": 128 },
         "sku": { "type": "string", "maxLength": 64 },
@@ -121,13 +124,15 @@
     },
     "Category": {
       "title": "Category",
-      "description": "Product category",
+      "description": "Product category or subcategory",
       "type": "object",
       "properties": {
         "name": { "type": "string", "maxLength": 128 },
         "description": { "type": "string", "maxLength": 512 },
         "image": { "type": "string", "maxLength": 262144 },
         "icon": { "type": "string", "maxLength": 64 },
+        "parentId": { "type": "string", "maxLength": 128 },
+        "slug": { "type": "string", "maxLength": 64 },
         "order": { "type": "number" },
         "active": { "type": "boolean" }
       },

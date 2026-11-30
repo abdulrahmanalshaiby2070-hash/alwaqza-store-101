@@ -1,13 +1,22 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { Product, Category } from '../types';
 import { ProductCard } from '../components/common/ProductCard';
-import { X, PackageX, Flame, SlidersHorizontal } from 'lucide-react';
+import { X, PackageX, Flame, SlidersHorizontal, Search, Layers } from 'lucide-react';
+import {
+  CategoryIcon,
+  doesProductBelongToCategory,
+  getCategoryProducts,
+  getSubcategories,
+  getVisibleMainCategoriesWithCounts,
+} from '../lib/categoryHelpers';
 
 interface ProductsPageProps {
   products: Product[];
   categories: Category[];
   selectedCategoryId: string | null;
   onSelectCategory: (id: string | null) => void;
+  selectedSubcategoryId?: string | null;
+  onSelectSubcategory?: (id: string | null) => void;
   selectedBrand?: string | null;
   onSelectBrand?: (brand: string | null) => void;
   onSelectProduct: (product: Product) => void;
@@ -21,6 +30,8 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
   categories,
   selectedCategoryId,
   onSelectCategory,
+  selectedSubcategoryId = null,
+  onSelectSubcategory,
   selectedBrand = null,
   onSelectBrand,
   onSelectProduct,
@@ -46,6 +57,29 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
     setLocalBrand(selectedBrand || '');
   }, [selectedBrand]);
 
+  const visibleMainCategories = useMemo(
+    () => getVisibleMainCategoriesWithCounts(categories, products),
+    [categories, products]
+  );
+
+  const selectedCategoryObj = useMemo(() => {
+    if (!selectedCategoryId) return null;
+    return categories.find((c) => c.id === selectedCategoryId) || null;
+  }, [categories, selectedCategoryId]);
+
+  const activeSubcategories = useMemo(() => {
+    if (!selectedCategoryObj || selectedCategoryObj.parentId) return [];
+    return getSubcategories(selectedCategoryObj.id, categories, false).map((sub) => ({
+      category: sub,
+      productsCount: getCategoryProducts(sub, products, categories).length,
+    }));
+  }, [selectedCategoryObj, categories, products]);
+
+  const selectedSubcategoryObj = useMemo(() => {
+    if (!selectedSubcategoryId) return null;
+    return categories.find((c) => c.id === selectedSubcategoryId) || null;
+  }, [categories, selectedSubcategoryId]);
+
   const availableColors = useMemo(() => {
     const set = new Set<string>();
     products.forEach((p) => p.colors?.forEach((c) => c.trim() && set.add(c.trim())));
@@ -68,6 +102,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
 
   const hasActiveFilters = Boolean(
     selectedCategoryId ||
+      selectedSubcategoryId ||
       searchQuery ||
       onlyInStock ||
       onlyDiscounted ||
@@ -81,6 +116,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
 
   const resetFilters = () => {
     onSelectCategory(null);
+    if (onSelectSubcategory) onSelectSubcategory(null);
     setSearchQuery('');
     setOnlyInStock(false);
     setOnlyDiscounted(false);
@@ -101,11 +137,20 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
 
     return products
       .filter((p) => {
-        const matchesCategory = selectedCategoryId ? p.categoryId === selectedCategoryId : true;
+        let matchesCategory = true;
+        if (selectedSubcategoryObj) {
+          matchesCategory = doesProductBelongToCategory(p, selectedSubcategoryObj, categories);
+        } else if (selectedCategoryObj) {
+          matchesCategory = doesProductBelongToCategory(p, selectedCategoryObj, categories);
+        } else if (selectedCategoryId) {
+          matchesCategory = p.categoryId === selectedCategoryId || p.mainCategoryId === selectedCategoryId;
+        }
+
         const matchesSearch = q
           ? p.name.toLowerCase().includes(q) ||
             p.description.toLowerCase().includes(q) ||
             (p.categoryName || '').toLowerCase().includes(q) ||
+            (p.subcategoryName || '').toLowerCase().includes(q) ||
             (p.brand || '').toLowerCase().includes(q) ||
             (p.sku || '').toLowerCase().includes(q)
           : true;
@@ -146,7 +191,10 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
       });
   }, [
     products,
+    categories,
     selectedCategoryId,
+    selectedCategoryObj,
+    selectedSubcategoryObj,
     searchQuery,
     onlyInStock,
     onlyDiscounted,
@@ -163,6 +211,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
     setVisibleCount(12);
   }, [
     selectedCategoryId,
+    selectedSubcategoryId,
     searchQuery,
     onlyInStock,
     onlyDiscounted,
@@ -193,27 +242,39 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
   }, [visibleCount, filteredProducts.length]);
 
   const visibleProducts = filteredProducts.slice(0, visibleCount);
-  const selectedCategoryName = categories.find((c) => c.id === selectedCategoryId)?.name;
 
   return (
     <div className="space-y-6 pb-12">
       {/* Title & Filter Header */}
       <div className="bg-white rounded-3xl p-4 sm:p-6 border border-gray-200/80 shadow-xs space-y-3.5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 className="text-xl sm:text-2xl font-black text-gray-900">
-              {selectedCategoryName || (activeBrand ? `علامة: ${activeBrand}` : 'كافة المنتجات')}
-            </h2>
-            <p className="text-xs text-gray-500 mt-0.5">
-              عرض {filteredProducts.length} من أصل {products.length} منتج متوفر
-            </p>
+          <div className="flex items-center gap-3">
+            {selectedCategoryObj && (
+              <div className="w-11 h-11 rounded-2xl bg-rose-50 text-rose-800 flex items-center justify-center shrink-0 border border-rose-100">
+                <CategoryIcon name={selectedCategoryObj.icon} className="w-5 h-5" />
+              </div>
+            )}
+            <div>
+              <h2 className="text-xl sm:text-2xl font-black text-gray-900">
+                {selectedSubcategoryObj
+                  ? `${selectedCategoryObj?.name || ''} · ${selectedSubcategoryObj.name}`
+                  : selectedCategoryObj?.name ||
+                    (activeBrand ? `علامة: ${activeBrand}` : 'كافة المنتجات')}
+              </h2>
+              <p className="text-xs text-gray-500 mt-0.5">
+                {selectedSubcategoryObj?.description || selectedCategoryObj?.description
+                  ? `${selectedSubcategoryObj?.description || selectedCategoryObj?.description} · `
+                  : ''}
+                عرض {filteredProducts.length} من أصل {products.length} منتج متوفر
+              </p>
+            </div>
           </div>
 
           {hasActiveFilters && (
             <button
               type="button"
               onClick={resetFilters}
-              className="text-xs font-bold text-rose-800 hover:text-rose-950 flex items-center gap-1 self-start sm:self-auto bg-rose-50 px-3 py-1.5 rounded-xl border border-rose-200 cursor-pointer"
+              className="text-xs font-bold text-rose-800 hover:text-rose-950 flex items-center gap-1 self-start sm:self-auto bg-rose-50 px-3 py-2 rounded-xl border border-rose-200 cursor-pointer min-h-[40px]"
             >
               <X className="w-3.5 h-3.5" />
               <span>إعادة ضبط الفلاتر</span>
@@ -221,36 +282,105 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
           )}
         </div>
 
-        {/* Categories Horizontal Tabs */}
+        {/* In-Category Search Bar */}
+        <div className="relative">
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={
+              selectedCategoryObj
+                ? `ابحث داخل ${selectedCategoryObj.name}...`
+                : 'ابحث عن منتج بالاسم، القسم، العلامة التجارية، أو SKU...'
+            }
+            className="w-full bg-gray-50 border border-gray-200 rounded-xl pr-10 pl-9 py-2.5 text-xs sm:text-sm text-gray-800 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-rose-800"
+          />
+          <Search className="w-4 h-4 text-gray-400 absolute right-3.5 top-3 pointer-events-none" />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              className="absolute left-3 top-2.5 p-0.5 text-gray-400 hover:text-gray-700 cursor-pointer"
+              aria-label="مسح البحث"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+
+        {/* Main Categories Horizontal Tabs */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1 pt-1 no-scrollbar">
           <button
             type="button"
-            onClick={() => onSelectCategory(null)}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-colors cursor-pointer ${
+            onClick={() => {
+              onSelectCategory(null);
+              if (onSelectSubcategory) onSelectSubcategory(null);
+            }}
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 transition-colors cursor-pointer min-h-[38px] ${
               selectedCategoryId === null
                 ? 'bg-rose-800 text-white shadow-xs'
                 : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
             }`}
           >
-            جميع الأقسام
+            جميع الأقسام ({products.length})
           </button>
-          {categories
-            .filter((c) => c.active)
-            .map((cat) => (
+          {visibleMainCategories.map(({ category: cat, productsCount }) => (
+            <button
+              key={cat.id}
+              type="button"
+              onClick={() => {
+                onSelectCategory(cat.id);
+                if (onSelectSubcategory) onSelectSubcategory(null);
+              }}
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 transition-colors cursor-pointer flex items-center gap-1.5 min-h-[38px] ${
+                selectedCategoryId === cat.id
+                  ? 'bg-rose-800 text-white shadow-xs'
+                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+              }`}
+            >
+              <CategoryIcon name={cat.icon} className="w-3.5 h-3.5" />
+              <span>{cat.name}</span>
+              <span className="text-[10px] opacity-75">({productsCount})</span>
+            </button>
+          ))}
+        </div>
+
+        {/* Subcategories Bar (when a Main Category with subcategories is selected) */}
+        {selectedCategoryObj && activeSubcategories.length > 0 && (
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 pt-2 border-t border-gray-100 no-scrollbar">
+            <span className="text-[11px] font-bold text-gray-500 flex items-center gap-1 shrink-0 ml-1">
+              <Layers className="w-3.5 h-3.5 text-rose-700" />
+              الأقسام الفرعية:
+            </span>
+            <button
+              type="button"
+              onClick={() => onSelectSubcategory && onSelectSubcategory(null)}
+              className={`px-3 py-1.5 rounded-xl text-[11px] font-bold shrink-0 transition-colors cursor-pointer ${
+                !selectedSubcategoryId
+                  ? 'bg-amber-400 text-gray-950 shadow-xs'
+                  : 'bg-gray-50 border border-gray-200 text-gray-700 hover:bg-gray-100'
+              }`}
+            >
+              الكل في {selectedCategoryObj.name}
+            </button>
+            {activeSubcategories.map(({ category: sub, productsCount: subCount }) => (
               <button
-                key={cat.id}
+                key={sub.id}
                 type="button"
-                onClick={() => onSelectCategory(cat.id)}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-colors cursor-pointer ${
-                  selectedCategoryId === cat.id
-                    ? 'bg-rose-800 text-white shadow-xs'
-                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                onClick={() => onSelectSubcategory && onSelectSubcategory(sub.id)}
+                className={`px-3 py-1.5 rounded-xl text-[11px] font-bold shrink-0 transition-colors cursor-pointer flex items-center gap-1.5 ${
+                  selectedSubcategoryId === sub.id
+                    ? 'bg-amber-400 text-gray-950 shadow-xs'
+                    : 'bg-gray-50 border border-gray-200 text-gray-700 hover:bg-gray-100'
                 }`}
               >
-                {cat.name}
+                <CategoryIcon name={sub.icon} className="w-3 h-3" />
+                <span>{sub.name}</span>
+                {subCount > 0 && <span className="text-[10px] opacity-75">({subCount})</span>}
               </button>
             ))}
-        </div>
+          </div>
+        )}
 
         {/* Advanced Attribute Filters Row */}
         <div className="flex flex-wrap items-center gap-2 pt-2.5 border-t border-gray-100 text-xs">

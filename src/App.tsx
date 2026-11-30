@@ -26,6 +26,7 @@ import {
   INITIAL_SETTINGS,
   INITIAL_DELIVERY_ZONES,
 } from './lib/seedData';
+import { mergeMainCategoriesIntoList } from './lib/categoryHelpers';
 
 // Common Components
 import { Navbar } from './components/common/Navbar';
@@ -111,16 +112,16 @@ const DEFAULT_NOTIFICATIONS: NotificationItem[] = [
 ];
 
 function getFallbackCategories(): Category[] {
-  return INITIAL_CATEGORIES.map((c, idx) => ({ ...c, id: `init-cat-${idx}` }));
+  return INITIAL_CATEGORIES;
 }
 
 function getFallbackProducts(cats: Category[]): Product[] {
   return INITIAL_PRODUCTS.map((p, idx) => {
-    const matchedCat = cats.find((c) => c.name === p.categoryName);
+    const matchedCat = cats.find((c) => c.id === p.mainCategoryId || c.name === p.categoryName);
     return {
       ...p,
       id: `init-prod-${idx}`,
-      categoryId: matchedCat ? matchedCat.id : cats[0]?.id || 'init-cat-0',
+      categoryId: matchedCat ? matchedCat.id : p.categoryId || cats[0]?.id || 'main-misc',
     };
   });
 }
@@ -187,6 +188,7 @@ function StoreContent() {
   const [currentTab, setCurrentTabState] = useState<string>(getInitialTabFromHash);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
+  const [selectedSubcategoryId, setSelectedSubcategoryId] = useState<string | null>(null);
   const [selectedBrand, setSelectedBrand] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [recentOrder, setRecentOrder] = useState<Order | null>(null);
@@ -265,6 +267,7 @@ function StoreContent() {
       tab: string,
       options?: {
         categoryId?: string | null;
+        subcategoryId?: string | null;
         product?: Product | null;
         replace?: boolean;
       }
@@ -279,11 +282,17 @@ function StoreContent() {
           : tab;
       const target = VALID_TABS.has(normalizedTab) ? normalizedTab : 'home';
       const hasExplicitCategory = Boolean(options && 'categoryId' in options);
+      const hasExplicitSubcategory = Boolean(options && 'subcategoryId' in options);
       const nextCategoryId = hasExplicitCategory
         ? options!.categoryId ?? null
         : target === 'products'
         ? null
         : selectedCategoryId;
+      const nextSubcategoryId = hasExplicitSubcategory
+        ? options!.subcategoryId ?? null
+        : hasExplicitCategory || target === 'products'
+        ? null
+        : selectedSubcategoryId;
       const nextProductId =
         options && 'product' in options
           ? options.product?.id ?? null
@@ -293,6 +302,7 @@ function StoreContent() {
 
       if (target === 'products' && !hasExplicitCategory) {
         setSelectedCategoryId(null);
+        setSelectedSubcategoryId(null);
       }
 
       setCurrentTabState(target);
@@ -303,6 +313,7 @@ function StoreContent() {
         const statePayload = {
           tab: target,
           categoryId: nextCategoryId,
+          subcategoryId: nextSubcategoryId,
           productId: nextProductId,
         };
         const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
@@ -312,6 +323,7 @@ function StoreContent() {
           prevState &&
           prevState.tab === statePayload.tab &&
           (prevState.categoryId ?? null) === statePayload.categoryId &&
+          (prevState.subcategoryId ?? null) === statePayload.subcategoryId &&
           (prevState.productId ?? null) === statePayload.productId;
         if (options?.replace || isSameState) {
           window.history.replaceState(statePayload, '', nextUrl);
@@ -326,7 +338,7 @@ function StoreContent() {
       resetScrollPosition();
       requestAnimationFrame(() => resetScrollPosition());
     },
-    [buildUrlForTab, resetScrollPosition, selectedCategoryId, selectedProduct?.id]
+    [buildUrlForTab, resetScrollPosition, selectedCategoryId, selectedSubcategoryId, selectedProduct?.id]
   );
 
   // Initialize first history state entry cleanly
@@ -338,6 +350,7 @@ function StoreContent() {
         {
           tab: initialTab,
           categoryId: selectedCategoryId,
+          subcategoryId: selectedSubcategoryId,
           productId: selectedProduct?.id ?? null,
         },
         '',
@@ -390,6 +403,9 @@ function StoreContent() {
       if (state && typeof state.tab === 'string' && VALID_TABS.has(state.tab)) {
         if ('categoryId' in state) {
           setSelectedCategoryId(state.categoryId ?? null);
+        }
+        if ('subcategoryId' in state) {
+          setSelectedSubcategoryId(state.subcategoryId ?? null);
         }
         if (state.tab === 'product_detail') {
           const matched = state.productId
@@ -473,7 +489,8 @@ function StoreContent() {
             const list: Category[] = [];
             snapshot.forEach((d) => list.push({ id: d.id, ...d.data() } as Category));
             list.sort((a, b) => (a.order || 0) - (b.order || 0));
-            setCategories(list);
+            const hasMain = list.some((c) => !c.parentId && c.id.startsWith('main-'));
+            setCategories(hasMain ? list : mergeMainCategoriesIntoList(list));
           } else {
             setCategories(getFallbackCategories());
           }
@@ -699,15 +716,28 @@ function StoreContent() {
     navigateTab('product_detail', { product });
   };
 
-  const handleSelectCategory = (categoryId: string | null) => {
+  const handleSelectCategory = (categoryId: string | null, subcategoryId: string | null = null) => {
+    if (categoryId) {
+      const targetCat = categories.find((c) => c.id === categoryId);
+      if (targetCat?.parentId && !subcategoryId) {
+        setSelectedCategoryId(targetCat.parentId);
+        setSelectedSubcategoryId(targetCat.id);
+        setSelectedBrand(null);
+        setSearchQuery('');
+        navigateTab('products', { categoryId: targetCat.parentId, subcategoryId: targetCat.id });
+        return;
+      }
+    }
     setSelectedCategoryId(categoryId);
+    setSelectedSubcategoryId(subcategoryId);
     setSelectedBrand(null);
     setSearchQuery('');
-    navigateTab('products', { categoryId });
+    navigateTab('products', { categoryId, subcategoryId });
   };
 
   const handleSelectBrand = (brand: string) => {
     setSelectedCategoryId(null);
+    setSelectedSubcategoryId(null);
     setSelectedBrand(brand);
     setSearchQuery('');
     navigateTab('products');
@@ -834,7 +864,12 @@ function StoreContent() {
             products={products}
             categories={categories}
             selectedCategoryId={selectedCategoryId}
-            onSelectCategory={setSelectedCategoryId}
+            onSelectCategory={(id) => {
+              setSelectedCategoryId(id);
+              setSelectedSubcategoryId(null);
+            }}
+            selectedSubcategoryId={selectedSubcategoryId}
+            onSelectSubcategory={setSelectedSubcategoryId}
             selectedBrand={selectedBrand}
             onSelectBrand={setSelectedBrand}
             onSelectProduct={handleSelectProduct}
@@ -849,6 +884,8 @@ function StoreContent() {
             <ProductDetailPage
               product={selectedProduct}
               allProducts={products}
+              categories={categories}
+              onSelectCategory={handleSelectCategory}
               onSelectProduct={handleSelectProduct}
               setCurrentTab={navigateTab}
               onOpenAuth={() => setAuthModalOpen(true)}

@@ -1,89 +1,9 @@
 import { collection, getDocs, doc, writeBatch } from 'firebase/firestore';
 import { db, auth, ADMIN_EMAIL, logFirestoreError, getFriendlyFirestoreErrorMessage, OperationType } from './firebase';
 import { Category, Product, Banner, StoreSettings, DeliveryZone, Coupon } from '../types';
+import { MAIN_CATEGORIES_BLUEPRINT } from './categoryHelpers';
 
-export const INITIAL_CATEGORIES: Omit<Category, 'id'>[] = [
-  {
-    name: 'الإلكترونيات والأجهزة الذكية',
-    description: 'شاشات ذكية، أجهزة لوحية، سماعات ومكبرات صوت فائقة الجودة',
-    image: 'https://images.unsplash.com/photo-1546868871-7041f2a55e12?auto=format&fit=crop&w=600&q=80',
-    icon: 'Tv',
-    order: 1,
-    active: true,
-  },
-  {
-    name: 'الهواتف والإكسسوارات',
-    description: 'أحدث الهواتف الذكية، الشواحن السريعة، وأغطية الحماية',
-    image: 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=600&q=80',
-    icon: 'Smartphone',
-    order: 2,
-    active: true,
-  },
-  {
-    name: 'الملابس والأزياء',
-    description: 'أحدث صيحات الموضة الرجالية والنسائية بتصاميم عصرية خامة راقية',
-    image: 'https://images.unsplash.com/photo-1489987707025-afc232f7ea0f?auto=format&fit=crop&w=600&q=80',
-    icon: 'Shirt',
-    order: 3,
-    active: true,
-  },
-  {
-    name: 'الأحذية والحقائب',
-    description: 'حقائب سفر ويد أنيقة وأحذية رياضية ورسمية عالية الجودة',
-    image: 'https://images.unsplash.com/photo-1549298916-b41d501d3772?auto=format&fit=crop&w=600&q=80',
-    icon: 'ShoppingBag',
-    order: 4,
-    active: true,
-  },
-  {
-    name: 'الأدوات المنزلية',
-    description: 'مستلزمات البيت الحديث لتوفير الراحة والترتيب',
-    image: 'https://images.unsplash.com/photo-1583847268964-b28dc8f51f92?auto=format&fit=crop&w=600&q=80',
-    icon: 'Home',
-    order: 5,
-    active: true,
-  },
-  {
-    name: 'المطبخ والمنزل',
-    description: 'أواني طهي حديثة وأجهزة تحضير القهوة والمشروبات',
-    image: 'https://images.unsplash.com/photo-1556911220-e15b29be8c8f?auto=format&fit=crop&w=600&q=80',
-    icon: 'Utensils',
-    order: 6,
-    active: true,
-  },
-  {
-    name: 'العناية الشخصية والجمال',
-    description: 'منتجات العناية بالبشرة والشعر وعطور أصلية فواحة',
-    image: 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=600&q=80',
-    icon: 'Sparkles',
-    order: 7,
-    active: true,
-  },
-  {
-    name: 'الساعات والإكسسوارات',
-    description: 'ساعات يد كلاسيكية وساعات ذكية مقاومة للماء مع أساور فخمة',
-    image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=600&q=80',
-    icon: 'Watch',
-    order: 8,
-    active: true,
-  },
-  {
-    name: 'الهدايا والمنتجات المميزة',
-    description: 'توزيعات وهدايا فاخرة للمناسبات السعيدة وتذكارات أنيقة',
-    image: 'https://images.unsplash.com/photo-1549465220-1a8b9238cd48?auto=format&fit=crop&w=600&q=80',
-    icon: 'Gift',
-    order: 9,
-    active: true,
-  },
-  {
-    name: 'منتجات متنوعة',
-    description: 'ابتكارات ذكية، أدوات تخييم، وملحقات فريدة متجددة يومياً',
-    image: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=600&q=80',
-    icon: 'Layers',
-    order: 10,
-    active: true,
-  },
-];
+export const INITIAL_CATEGORIES: Category[] = MAIN_CATEGORIES_BLUEPRINT;
 
 export const INITIAL_BANNERS: Omit<Banner, 'id'>[] = [
   {
@@ -123,8 +43,11 @@ export const INITIAL_PRODUCTS: Omit<Product, 'id'>[] = [
     originalPrice: 55,
     costPrice: 24,
     discountPercentage: 30,
-    categoryId: '',
-    categoryName: 'الساعات والإكسسوارات',
+    categoryId: 'main-electronics',
+    categoryName: 'قسم الإلكترونيات',
+    mainCategoryId: 'main-electronics',
+    subcategoryId: 'sub-elec-watches',
+    subcategoryName: 'الساعات الذكية والتقنية',
     brand: 'AL-WAQZA Tech',
     sku: 'WQZ-WCH-001',
     images: [
@@ -156,8 +79,11 @@ export const INITIAL_PRODUCTS: Omit<Product, 'id'>[] = [
     originalPrice: 70,
     costPrice: 31,
     discountPercentage: 30,
-    categoryId: '',
-    categoryName: 'الإلكترونيات والأجهزة الذكية',
+    categoryId: 'main-electronics',
+    categoryName: 'قسم الإلكترونيات',
+    mainCategoryId: 'main-electronics',
+    subcategoryId: 'sub-elec-audio',
+    subcategoryName: 'السماعات والأجهزة الذكية',
     brand: 'SoundPro',
     sku: 'WQZ-AUD-002',
     images: [
@@ -187,8 +113,11 @@ export const INITIAL_PRODUCTS: Omit<Product, 'id'>[] = [
     originalPrice: 28,
     costPrice: 13,
     discountPercentage: 21,
-    categoryId: '',
-    categoryName: 'الهواتف والإكسسوارات',
+    categoryId: 'main-electronics',
+    categoryName: 'قسم الإلكترونيات',
+    mainCategoryId: 'main-electronics',
+    subcategoryId: 'sub-elec-phones',
+    subcategoryName: 'الهواتف والشواحن الذكية',
     brand: 'PowerGaN',
     sku: 'WQZ-CHG-003',
     images: [
@@ -217,8 +146,11 @@ export const INITIAL_PRODUCTS: Omit<Product, 'id'>[] = [
     originalPrice: 45,
     costPrice: 20,
     discountPercentage: 28,
-    categoryId: '',
-    categoryName: 'الأحذية والحقائب',
+    categoryId: 'main-youth',
+    categoryName: 'قسم الشباب',
+    mainCategoryId: 'main-youth',
+    subcategoryId: 'sub-youth-bags',
+    subcategoryName: 'حقائب وإكسسوارات شبابية',
     brand: 'UrbanCarry',
     sku: 'WQZ-BAG-004',
     images: [
@@ -247,8 +179,11 @@ export const INITIAL_PRODUCTS: Omit<Product, 'id'>[] = [
     originalPrice: 40,
     costPrice: 18,
     discountPercentage: 27,
-    categoryId: '',
-    categoryName: 'الأحذية والحقائب',
+    categoryId: 'main-men',
+    categoryName: 'قسم الرجال',
+    mainCategoryId: 'main-men',
+    subcategoryId: 'sub-men-shoes',
+    subcategoryName: 'أحذية رجالية',
     brand: 'StrideFit',
     sku: 'WQZ-SHO-005',
     images: [
@@ -277,8 +212,11 @@ export const INITIAL_PRODUCTS: Omit<Product, 'id'>[] = [
     originalPrice: 120,
     costPrice: 58,
     discountPercentage: 29,
-    categoryId: '',
-    categoryName: 'المطبخ والمنزل',
+    categoryId: 'main-home',
+    categoryName: 'قسم المنزل',
+    mainCategoryId: 'main-home',
+    subcategoryId: 'sub-home-kitchen',
+    subcategoryName: 'المطبخ وأجهزة القهوة',
     brand: 'BaristaHome',
     sku: 'WQZ-KIT-006',
     images: [
@@ -307,8 +245,11 @@ export const INITIAL_PRODUCTS: Omit<Product, 'id'>[] = [
     originalPrice: 35,
     costPrice: 15,
     discountPercentage: 25,
-    categoryId: '',
-    categoryName: 'الأدوات المنزلية',
+    categoryId: 'main-home',
+    categoryName: 'قسم المنزل',
+    mainCategoryId: 'main-home',
+    subcategoryId: 'sub-home-decor',
+    subcategoryName: 'الديكور والإضاءة والترتيب',
     brand: 'LumiDesk',
     sku: 'WQZ-HOM-007',
     images: [
@@ -336,8 +277,11 @@ export const INITIAL_PRODUCTS: Omit<Product, 'id'>[] = [
     originalPrice: 32,
     costPrice: 14,
     discountPercentage: 25,
-    categoryId: '',
-    categoryName: 'العناية الشخصية والجمال',
+    categoryId: 'main-men',
+    categoryName: 'قسم الرجال',
+    mainCategoryId: 'main-men',
+    subcategoryId: 'sub-men-grooming',
+    subcategoryName: 'ساعات وعناية رجالية',
     brand: 'RoyalGroom',
     sku: 'WQZ-CAR-008',
     images: [
@@ -364,8 +308,11 @@ export const INITIAL_PRODUCTS: Omit<Product, 'id'>[] = [
     originalPrice: 34,
     costPrice: 15,
     discountPercentage: 26,
-    categoryId: '',
-    categoryName: 'الملابس والأزياء',
+    categoryId: 'main-men',
+    categoryName: 'قسم الرجال',
+    mainCategoryId: 'main-men',
+    subcategoryId: 'sub-men-clothes',
+    subcategoryName: 'ملابس رجالية',
     brand: 'AL-WAQZA Wear',
     sku: 'WQZ-FSH-009',
     images: [
@@ -394,8 +341,11 @@ export const INITIAL_PRODUCTS: Omit<Product, 'id'>[] = [
     originalPrice: 48,
     costPrice: 22,
     discountPercentage: 25,
-    categoryId: '',
-    categoryName: 'الهدايا والمنتجات المميزة',
+    categoryId: 'main-misc',
+    categoryName: 'قسم المنتجات المتنوعة',
+    mainCategoryId: 'main-misc',
+    subcategoryId: 'sub-misc-gifts',
+    subcategoryName: 'الهدايا والمناسبات الفاخرة',
     brand: 'AL-WAQZA Gifts',
     sku: 'WQZ-GFT-010',
     images: [
@@ -413,6 +363,133 @@ export const INITIAL_PRODUCTS: Omit<Product, 'id'>[] = [
     ],
     rating: 5.0,
     reviewsCount: 88,
+    createdAt: new Date().toISOString(),
+  },
+  {
+    name: 'حقيبة يد نسائية فاخرة من الجلد الناعم مع حزام كتف',
+    description: 'تصميم أنيق وعصري يناسب الإطلالات اليومية والمناسبات، بمساحة داخلية منظمة وإكسسوارات ذهبية راقية مقاومة للصدأ.',
+    price: 42,
+    originalPrice: 58,
+    costPrice: 26,
+    discountPercentage: 28,
+    categoryId: 'main-women',
+    categoryName: 'قسم النساء',
+    mainCategoryId: 'main-women',
+    subcategoryId: 'sub-women-bags',
+    subcategoryName: 'حقائب وإكسسوارات نسائية',
+    brand: 'EleganceLady',
+    sku: 'WQZ-WMN-011',
+    images: [
+      'https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=800&q=80',
+    ],
+    featured: true,
+    bestSeller: true,
+    latest: true,
+    inStock: true,
+    stockCount: 20,
+    salesCount: 39,
+    colors: ['بيج كريمي', 'أسود كلاسيكي', 'عنابي'],
+    specifications: [
+      { label: 'الخامة', value: 'جلد صناعي فاخر عالي المتانة' },
+      { label: 'الإغلاق', value: 'قفل مغناطيسي وسحاب داخلي آمن' },
+    ],
+    rating: 4.9,
+    reviewsCount: 72,
+    createdAt: new Date().toISOString(),
+  },
+  {
+    name: 'مجموعة العناية والجمال المتكاملة للبشرة وإشراقة الوجه',
+    description: 'روتين عناية نسائي متكامل غني بفيتامين C وحمض الهيالورونيك لترطيب عميق ونضارة يومية مشرقة.',
+    price: 34,
+    originalPrice: 46,
+    costPrice: 20,
+    discountPercentage: 26,
+    categoryId: 'main-women',
+    categoryName: 'قسم النساء',
+    mainCategoryId: 'main-women',
+    subcategoryId: 'sub-women-beauty',
+    subcategoryName: 'العناية والجمال والعطور',
+    brand: 'GlowEssence',
+    sku: 'WQZ-WMN-012',
+    images: [
+      'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=800&q=80',
+    ],
+    featured: false,
+    bestSeller: true,
+    latest: true,
+    inStock: true,
+    stockCount: 25,
+    salesCount: 44,
+    specifications: [
+      { label: 'المكونات', value: 'فيتامين C + هيالورونيك أسيد + ألوفيرا' },
+      { label: 'الاستخدام', value: 'مناسب لجميع أنواع البشرة' },
+    ],
+    rating: 4.8,
+    reviewsCount: 61,
+    createdAt: new Date().toISOString(),
+  },
+  {
+    name: 'طقم ملابس أطفال قطني مريح بتصميم عصري ناعم على البشرة',
+    description: 'طقم متكامل من القطن الطبيعي 100% يوفر حرية الحركة والتهوية المثالية للأطفال طوال اليوم.',
+    price: 19,
+    originalPrice: 26,
+    costPrice: 11,
+    discountPercentage: 27,
+    categoryId: 'main-kids',
+    categoryName: 'قسم الأطفال',
+    mainCategoryId: 'main-kids',
+    subcategoryId: 'sub-kids-wear',
+    subcategoryName: 'ملابس وأحذية الأطفال',
+    brand: 'LittleJoy',
+    sku: 'WQZ-KID-013',
+    images: [
+      'https://images.unsplash.com/photo-1519238263530-99bdd11df2ea?auto=format&fit=crop&w=800&q=80',
+    ],
+    featured: true,
+    bestSeller: false,
+    latest: true,
+    inStock: true,
+    stockCount: 28,
+    salesCount: 33,
+    colors: ['سماوي وبيج', 'وردي ناعم', 'أخضر نعناعي'],
+    sizes: ['4 سنوات', '6 سنوات', '8 سنوات', '10 سنوات'],
+    specifications: [
+      { label: 'الخامة', value: 'قطن طبيعي ناعم مضاد للحساسية' },
+      { label: 'الغسيل', value: 'ثبات عالي للألوان مع الغسيل المتكرر' },
+    ],
+    rating: 4.9,
+    reviewsCount: 48,
+    createdAt: new Date().toISOString(),
+  },
+  {
+    name: 'مجموعة ألعاب الذكاء والبناء الخشبية التعليمية للأطفال',
+    description: 'مجموعة مكعبات وأشكال تعليمية آمنة بألوان مائية غير سامة تساعد على تنمية التركيز والإبداع لدى الأطفال.',
+    price: 23,
+    originalPrice: 30,
+    costPrice: 13,
+    discountPercentage: 23,
+    categoryId: 'main-kids',
+    categoryName: 'قسم الأطفال',
+    mainCategoryId: 'main-kids',
+    subcategoryId: 'sub-kids-toys',
+    subcategoryName: 'ألعاب وهدايا تعليمية',
+    brand: 'SmartPlay',
+    sku: 'WQZ-KID-014',
+    images: [
+      'https://images.unsplash.com/photo-1596461404969-9ae70f2830c1?auto=format&fit=crop&w=800&q=80',
+    ],
+    featured: false,
+    bestSeller: true,
+    latest: true,
+    inStock: true,
+    stockCount: 20,
+    salesCount: 27,
+    specifications: [
+      { label: 'العمر المناسب', value: 'من 3 إلى 10 سنوات' },
+      { label: 'الأمان', value: 'خشب طبيعي مصقول بحواف ناعمة' },
+    ],
+    rating: 4.8,
+    reviewsCount: 39,
     createdAt: new Date().toISOString(),
   },
 ];
@@ -497,11 +574,20 @@ export async function checkAndSeedInitialData(): Promise<{ success: boolean; mes
     const categoriesSnap = await getDocs(collection(db, 'categories'));
     if (categoriesSnap.empty) {
       seededAny = true;
-      const categoryMap: Record<string, string> = {};
       for (const cat of INITIAL_CATEGORIES) {
-        const catRef = doc(collection(db, 'categories'));
-        batch.set(catRef, cat);
-        categoryMap[cat.name] = catRef.id;
+        const { id, ...raw } = cat;
+        const catRef = doc(db, 'categories', id);
+        const catPayload: Record<string, any> = {
+          name: raw.name,
+          description: raw.description || '',
+          image: raw.image || '',
+          icon: raw.icon || 'Grid',
+          order: raw.order,
+          active: raw.active,
+        };
+        if (raw.parentId) catPayload.parentId = raw.parentId;
+        if (raw.slug) catPayload.slug = raw.slug;
+        batch.set(catRef, catPayload);
       }
 
       for (const banner of INITIAL_BANNERS) {
@@ -511,10 +597,9 @@ export async function checkAndSeedInitialData(): Promise<{ success: boolean; mes
 
       for (const prod of INITIAL_PRODUCTS) {
         const prodRef = doc(collection(db, 'products'));
-        const catId = categoryMap[prod.categoryName] || Object.values(categoryMap)[0] || '';
         batch.set(prodRef, {
           ...prod,
-          categoryId: catId,
+          categoryId: prod.mainCategoryId || prod.categoryId || 'main-misc',
         });
       }
 

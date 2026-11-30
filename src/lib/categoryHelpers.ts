@@ -1,0 +1,637 @@
+import React from 'react';
+import {
+  Shirt,
+  ShoppingBag,
+  Baby,
+  Zap,
+  Home,
+  Smartphone,
+  Percent,
+  Layers,
+  Watch,
+  Utensils,
+  Tv,
+  Headphones,
+  Gift,
+  Crown,
+  Footprints,
+  Gamepad2,
+  Briefcase,
+  Heart,
+  Package,
+  Tag,
+  Sparkles,
+  Flame,
+  Grid,
+} from 'lucide-react';
+import { collection, doc, getDocs, setDoc } from 'firebase/firestore';
+import { db } from './firebase';
+import { Category, Product } from '../types';
+
+import catMenImg from '../assets/images/cat_men_fashion_1796002559852.jpg';
+import catWomenImg from '../assets/images/cat_women_fashion_1796002559807.jpg';
+import catKidsImg from '../assets/images/cat_kids_collection_1796002561769.jpg';
+import catYouthImg from '../assets/images/cat_youth_streetwear_1796002561207.jpg';
+import catHomeImg from '../assets/images/cat_home_living_1796002563243.jpg';
+import catElectronicsImg from '../assets/images/cat_electronics_tech_1796002562519.jpg';
+
+export const CATEGORY_DEFAULT_IMAGES = {
+  men: catMenImg,
+  women: catWomenImg,
+  kids: catKidsImg,
+  youth: catYouthImg,
+  home: catHomeImg,
+  electronics: catElectronicsImg,
+  deals: 'svg:deals',
+  misc: 'svg:misc',
+} as const;
+
+export const CATEGORY_ICON_OPTIONS: { value: string; label: string }[] = [
+  { value: 'Shirt', label: 'ملابس رجالية' },
+  { value: 'ShoppingBag', label: 'أزياء وحقائب نسائية' },
+  { value: 'Baby', label: 'أطفال' },
+  { value: 'Zap', label: 'شبابي / عصري' },
+  { value: 'Home', label: 'منزل' },
+  { value: 'Smartphone', label: 'هواتف وإلكترونيات' },
+  { value: 'Percent', label: 'عروض وخصومات' },
+  { value: 'Layers', label: 'منتجات متنوعة' },
+  { value: 'Watch', label: 'ساعات وإكسسوارات' },
+  { value: 'Utensils', label: 'مطبخ وأواني' },
+  { value: 'Tv', label: 'شاشات وأجهزة' },
+  { value: 'Headphones', label: 'صوتيات وسماعات' },
+  { value: 'Gift', label: 'هدايا' },
+  { value: 'Crown', label: 'مختارات فاخرة' },
+  { value: 'Footprints', label: 'أحذية' },
+  { value: 'Gamepad2', label: 'ألعاب' },
+  { value: 'Briefcase', label: 'شنط وأعمال' },
+  { value: 'Heart', label: 'مفضل ومحبوب' },
+  { value: 'Package', label: 'طرد / منتج' },
+  { value: 'Tag', label: 'عروض وبطاقات' },
+  { value: 'Sparkles', label: 'تجميل وعناية' },
+  { value: 'Flame', label: 'الأكثر رواجاً' },
+  { value: 'Grid', label: 'تصنيف عام' },
+];
+
+const ICON_COMPONENTS: Record<string, React.ComponentType<{ className?: string }>> = {
+  Shirt,
+  ShoppingBag,
+  Baby,
+  Zap,
+  Home,
+  Smartphone,
+  Percent,
+  Layers,
+  Watch,
+  Utensils,
+  Tv,
+  Headphones,
+  Gift,
+  Crown,
+  Footprints,
+  Gamepad2,
+  Briefcase,
+  Heart,
+  Package,
+  Tag,
+  Sparkles,
+  Flame,
+  Grid,
+};
+
+export const CategoryIcon: React.FC<{ name?: string; className?: string }> = ({
+  name,
+  className = 'w-4 h-4',
+}) => {
+  const IconComp = (name && ICON_COMPONENTS[name]) || Grid;
+  return React.createElement(IconComp, { className });
+};
+
+export const MAIN_CATEGORIES_BLUEPRINT: Category[] = [
+  // 8 Main Categories
+  {
+    id: 'main-men',
+    name: 'قسم الرجال',
+    slug: 'men',
+    description: 'أزياء رجالية، ساعات فاخرة، أحذية، وعناية متكاملة للرجل العصري',
+    image: catMenImg,
+    icon: 'Shirt',
+    order: 1,
+    active: true,
+  },
+  {
+    id: 'main-women',
+    name: 'قسم النساء',
+    slug: 'women',
+    description: 'أرقى الأزياء النسائية، الحقائب، العطور، ومستحضرات العناية والجمال',
+    image: catWomenImg,
+    icon: 'ShoppingBag',
+    order: 2,
+    active: true,
+  },
+  {
+    id: 'main-kids',
+    name: 'قسم الأطفال',
+    slug: 'kids',
+    description: 'ملابس أطفال مريحة، أحذية خفيفة، وألعاب وهدايا تنمّي المهارات',
+    image: catKidsImg,
+    icon: 'Baby',
+    order: 3,
+    active: true,
+  },
+  {
+    id: 'main-youth',
+    name: 'قسم الشباب',
+    slug: 'youth',
+    description: 'ستايل شبابي عصري، حقائب ظهر، أحذية رياضية، وإكسسوارات يومية',
+    image: catYouthImg,
+    icon: 'Zap',
+    order: 4,
+    active: true,
+  },
+  {
+    id: 'main-home',
+    name: 'قسم المنزل',
+    slug: 'home',
+    description: 'أدوات المطبخ الحديثة، أجهزة القهوة، الإضاءة الذكية، ومستلزمات البيت',
+    image: catHomeImg,
+    icon: 'Home',
+    order: 5,
+    active: true,
+  },
+  {
+    id: 'main-electronics',
+    name: 'قسم الإلكترونيات',
+    slug: 'electronics',
+    description: 'الهواتف الذكية، الساعات، السماعات اللاسلكية، والشواحن السريعة',
+    image: catElectronicsImg,
+    icon: 'Smartphone',
+    order: 6,
+    active: true,
+  },
+  {
+    id: 'main-deals',
+    name: 'قسم العروض والتخفيضات',
+    slug: 'deals',
+    description: 'أقوى الخصومات اليومية والصفقات الحصرية بأسعار مخفضة لفترة محدودة',
+    image: 'svg:deals',
+    icon: 'Percent',
+    order: 7,
+    active: true,
+  },
+  {
+    id: 'main-misc',
+    name: 'قسم المنتجات المتنوعة',
+    slug: 'misc',
+    description: 'صناديق الهدايا الفاخرة، الابتكارات الذكية، ومقتنيات مختارة يومياً',
+    image: 'svg:misc',
+    icon: 'Layers',
+    order: 8,
+    active: true,
+  },
+
+  // Subcategories
+  {
+    id: 'sub-men-clothes',
+    parentId: 'main-men',
+    name: 'ملابس رجالية',
+    slug: 'men-clothes',
+    description: 'قمصان كتان، أطقم رسمية وكاجوال رجالية',
+    image: catMenImg,
+    icon: 'Shirt',
+    order: 101,
+    active: true,
+  },
+  {
+    id: 'sub-men-shoes',
+    parentId: 'main-men',
+    name: 'أحذية رجالية',
+    slug: 'men-shoes',
+    description: 'أحذية رياضية وكلاسيكية مريحة للرجل',
+    image: catMenImg,
+    icon: 'Footprints',
+    order: 102,
+    active: true,
+  },
+  {
+    id: 'sub-men-grooming',
+    parentId: 'main-men',
+    name: 'ساعات وعناية رجالية',
+    slug: 'men-grooming',
+    description: 'ساعات فخمة وأطقم عناية بالبشرة واللحية',
+    image: catMenImg,
+    icon: 'Watch',
+    order: 103,
+    active: true,
+  },
+
+  {
+    id: 'sub-women-fashion',
+    parentId: 'main-women',
+    name: 'أزياء وملابس نسائية',
+    slug: 'women-fashion',
+    description: 'فساتين وأزياء عصرية خامات فاخرة',
+    image: catWomenImg,
+    icon: 'ShoppingBag',
+    order: 201,
+    active: true,
+  },
+  {
+    id: 'sub-women-bags',
+    parentId: 'main-women',
+    name: 'حقائب وإكسسوارات نسائية',
+    slug: 'women-bags',
+    description: 'حقائب يد أنيقة وإكسسوارات راقية',
+    image: catWomenImg,
+    icon: 'Briefcase',
+    order: 202,
+    active: true,
+  },
+  {
+    id: 'sub-women-beauty',
+    parentId: 'main-women',
+    name: 'العناية والجمال والعطور',
+    slug: 'women-beauty',
+    description: 'منتجات عناية بالبشرة والشعر وعطور أصلية',
+    image: catWomenImg,
+    icon: 'Sparkles',
+    order: 203,
+    active: true,
+  },
+
+  {
+    id: 'sub-kids-wear',
+    parentId: 'main-kids',
+    name: 'ملابس وأحذية الأطفال',
+    slug: 'kids-wear',
+    description: 'أطقم قطنية مريحة وأحذية خفيفة للأطفال',
+    image: catKidsImg,
+    icon: 'Baby',
+    order: 301,
+    active: true,
+  },
+  {
+    id: 'sub-kids-toys',
+    parentId: 'main-kids',
+    name: 'ألعاب وهدايا تعليمية',
+    slug: 'kids-toys',
+    description: 'ألعاب ذكاء وهدايا مناسبة لمختلف الأعمار',
+    image: catKidsImg,
+    icon: 'Gamepad2',
+    order: 302,
+    active: true,
+  },
+
+  {
+    id: 'sub-youth-streetwear',
+    parentId: 'main-youth',
+    name: 'أزياء ورياضة شبابية',
+    slug: 'youth-streetwear',
+    description: 'ملابس كاجوال وأحذية رياضية عصرية للشباب',
+    image: catYouthImg,
+    icon: 'Zap',
+    order: 401,
+    active: true,
+  },
+  {
+    id: 'sub-youth-bags',
+    parentId: 'main-youth',
+    name: 'حقائب وإكسسوارات شبابية',
+    slug: 'youth-bags',
+    description: 'حقائب ظهر للجامعة واللابتوب وإكسسوارات حديثة',
+    image: catYouthImg,
+    icon: 'Briefcase',
+    order: 402,
+    active: true,
+  },
+
+  {
+    id: 'sub-home-kitchen',
+    parentId: 'main-home',
+    name: 'المطبخ وأجهزة القهوة',
+    slug: 'home-kitchen',
+    description: 'ماكينات القهوة، أواني الطهي، ومستلزمات المطبخ',
+    image: catHomeImg,
+    icon: 'Utensils',
+    order: 501,
+    active: true,
+  },
+  {
+    id: 'sub-home-decor',
+    parentId: 'main-home',
+    name: 'الديكور والإضاءة والترتيب',
+    slug: 'home-decor',
+    description: 'إضاءات ذكية ومستلزمات الترتيب المنزلي الحديث',
+    image: catHomeImg,
+    icon: 'Home',
+    order: 502,
+    active: true,
+  },
+
+  {
+    id: 'sub-elec-phones',
+    parentId: 'main-electronics',
+    name: 'الهواتف والشواحن الذكية',
+    slug: 'elec-phones',
+    description: 'شواحن سريعة GaN، كيبلات، وملحقات الهواتف',
+    image: catElectronicsImg,
+    icon: 'Smartphone',
+    order: 601,
+    active: true,
+  },
+  {
+    id: 'sub-elec-audio',
+    parentId: 'main-electronics',
+    name: 'السماعات والأجهزة الذكية',
+    slug: 'elec-audio',
+    description: 'سماعات لاسلكية عازلة للضوضاء وشاشات ذكية',
+    image: catElectronicsImg,
+    icon: 'Headphones',
+    order: 602,
+    active: true,
+  },
+  {
+    id: 'sub-elec-watches',
+    parentId: 'main-electronics',
+    name: 'الساعات الذكية والتقنية',
+    slug: 'elec-watches',
+    description: 'ساعات ذكية رياضية وأجهزة تتبع اللياقة',
+    image: catElectronicsImg,
+    icon: 'Watch',
+    order: 603,
+    active: true,
+  },
+
+  {
+    id: 'sub-deals-daily',
+    parentId: 'main-deals',
+    name: 'تخفيضات اليوم الكبرى',
+    slug: 'deals-daily',
+    description: 'خصومات تصل حتى 40% على منتجات مختارة',
+    image: 'svg:deals',
+    icon: 'Flame',
+    order: 701,
+    active: true,
+  },
+  {
+    id: 'sub-deals-special',
+    parentId: 'main-deals',
+    name: 'عروض التوفير الخاصة',
+    slug: 'deals-special',
+    description: 'أفضل الصفقات بأسعار منافسة',
+    image: 'svg:deals',
+    icon: 'Tag',
+    order: 702,
+    active: true,
+  },
+
+  {
+    id: 'sub-misc-gifts',
+    parentId: 'main-misc',
+    name: 'الهدايا والمناسبات الفاخرة',
+    slug: 'misc-gifts',
+    description: 'صناديق هدايا متكاملة وتذكارات مميزة',
+    image: 'svg:misc',
+    icon: 'Gift',
+    order: 801,
+    active: true,
+  },
+  {
+    id: 'sub-misc-innovations',
+    parentId: 'main-misc',
+    name: 'ابتكارات ومستلزمات يومية',
+    slug: 'misc-innovations',
+    description: 'منتجات فريدة وحلول عملية متجددة يومياً',
+    image: 'svg:misc',
+    icon: 'Package',
+    order: 802,
+    active: true,
+  },
+];
+
+const LEGACY_SEED_NAMES = new Set([
+  'الإلكترونيات والأجهزة الذكية',
+  'الهواتف والإكسسوارات',
+  'الملابس والأزياء',
+  'الأحذية والحقائب',
+  'الأدوات المنزلية',
+  'المطبخ والمنزل',
+  'العناية الشخصية والجمال',
+  'الساعات والإكسسوارات',
+  'الهدايا والمنتجات المميزة',
+  'منتجات متنوعة',
+]);
+
+export function isLegacySeedCategory(cat: Category, allCategories: Category[]): boolean {
+  if (cat.parentId || cat.id.startsWith('main-') || cat.slug) return false;
+  const hasMainCategories = allCategories.some((c) => !c.parentId && c.id.startsWith('main-'));
+  return hasMainCategories && LEGACY_SEED_NAMES.has(cat.name.trim());
+}
+
+export function getMainCategories(
+  allCategories: Category[],
+  options?: { includeInactive?: boolean; includeLegacy?: boolean }
+): Category[] {
+  const includeInactive = options?.includeInactive ?? false;
+  const includeLegacy = options?.includeLegacy ?? false;
+
+  return allCategories
+    .filter((c) => !c.parentId)
+    .filter((c) => (includeInactive ? true : c.active))
+    .filter((c) => (includeLegacy ? true : !isLegacySeedCategory(c, allCategories)))
+    .sort((a, b) => (a.order || 0) - (b.order || 0));
+}
+
+export function getSubcategories(
+  parentId: string,
+  allCategories: Category[],
+  includeInactive = false
+): Category[] {
+  return allCategories
+    .filter((c) => c.parentId === parentId)
+    .filter((c) => (includeInactive ? true : c.active))
+    .sort((a, b) => (a.order || 0) - (b.order || 0));
+}
+
+function inferLegacyMainCategoryId(product: Product): string | null {
+  const catName = (product.categoryName || '').trim();
+  const text = `${product.name} ${product.description || ''}`.toLowerCase();
+
+  if (
+    catName === 'الإلكترونيات والأجهزة الذكية' ||
+    catName === 'الهواتف والإكسسوارات'
+  ) {
+    return 'main-electronics';
+  }
+  if (catName === 'الأدوات المنزلية' || catName === 'المطبخ والمنزل') {
+    return 'main-home';
+  }
+  if (catName === 'منتجات متنوعة' || catName === 'الهدايا والمنتجات المميزة') {
+    return 'main-misc';
+  }
+  if (catName === 'العناية الشخصية والجمال') {
+    if (/رجالي|للرجال|لحية/.test(text)) return 'main-men';
+    return 'main-women';
+  }
+  if (catName === 'الملابس والأزياء') {
+    if (/أطفال|طفل|ولادي|بناتي/.test(text)) return 'main-kids';
+    if (/نسائ|فستان|عباي|حريمي/.test(text)) return 'main-women';
+    if (/شباب|سبورت|رياض/.test(text)) return 'main-youth';
+    return 'main-men';
+  }
+  if (catName === 'الأحذية والحقائب') {
+    if (/نسائ|يد/.test(text)) return 'main-women';
+    if (/أطفال|طفل/.test(text)) return 'main-kids';
+    if (/ظهر|لابتوب|طلاب|شباب|رياض/.test(text)) return 'main-youth';
+    return 'main-men';
+  }
+  if (catName === 'الساعات والإكسسوارات') {
+    if (/ذكية|amoled|ip68|بلوتوث/.test(text)) return 'main-electronics';
+    if (/نسائ/.test(text)) return 'main-women';
+    return 'main-men';
+  }
+  return null;
+}
+
+export function isDiscountedProduct(product: Product): boolean {
+  return (
+    Boolean(product.discountPercentage && product.discountPercentage > 0) ||
+    Boolean(product.originalPrice && product.originalPrice > product.price)
+  );
+}
+
+export function doesProductBelongToCategory(
+  product: Product,
+  category: Category,
+  allCategories: Category[]
+): boolean {
+  // Subcategory matching
+  if (category.parentId) {
+    if (product.subcategoryId === category.id || product.categoryId === category.id) {
+      return true;
+    }
+    if (category.id === 'sub-deals-daily' && (product.discountPercentage || 0) >= 25) {
+      return true;
+    }
+    return false;
+  }
+
+  // Main category matching
+  if (product.mainCategoryId === category.id || product.categoryId === category.id) {
+    return true;
+  }
+
+  // Check child subcategories
+  const childIds = new Set(
+    allCategories.filter((c) => c.parentId === category.id).map((c) => c.id)
+  );
+  if (
+    (product.subcategoryId && childIds.has(product.subcategoryId)) ||
+    childIds.has(product.categoryId)
+  ) {
+    return true;
+  }
+
+  // Special handling for Deals & Discounts main category
+  if (category.id === 'main-deals' || category.slug === 'deals') {
+    if (isDiscountedProduct(product)) {
+      return true;
+    }
+  }
+
+  // Legacy fallback for pre-existing Firestore products without mainCategoryId
+  if (!product.mainCategoryId && !product.categoryId.startsWith('main-') && !product.categoryId.startsWith('sub-')) {
+    const inferredMainId = inferLegacyMainCategoryId(product);
+    if (inferredMainId && inferredMainId === category.id) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+export function getCategoryProducts(
+  category: Category,
+  products: Product[],
+  allCategories: Category[]
+): Product[] {
+  return products.filter((p) => doesProductBelongToCategory(p, category, allCategories));
+}
+
+export interface MainCategoryWithMeta {
+  category: Category;
+  productsCount: number;
+  subcategories: { category: Category; productsCount: number }[];
+}
+
+export function getVisibleMainCategoriesWithCounts(
+  allCategories: Category[],
+  products: Product[]
+): MainCategoryWithMeta[] {
+  const mainCats = getMainCategories(allCategories, {
+    includeInactive: false,
+    includeLegacy: false,
+  });
+
+  return mainCats
+    .map((cat) => {
+      const matchedProducts = getCategoryProducts(cat, products, allCategories);
+      const subs = getSubcategories(cat.id, allCategories, false).map((sub) => ({
+        category: sub,
+        productsCount: getCategoryProducts(sub, products, allCategories).length,
+      }));
+      return {
+        category: cat,
+        productsCount: matchedProducts.length,
+        subcategories: subs,
+      };
+    })
+    .filter((entry) => entry.productsCount > 0);
+}
+
+/**
+ * Non-destructively merges MAIN_CATEGORIES_BLUEPRINT into client category state
+ * if Firestore does not yet have any `main-*` categories.
+ */
+export function mergeMainCategoriesIntoList(existing: Category[]): Category[] {
+  const existingIds = new Set(existing.map((c) => c.id));
+  const missing = MAIN_CATEGORIES_BLUEPRINT.filter((bp) => !existingIds.has(bp.id));
+  if (missing.length === 0) return existing;
+  return [...existing, ...missing].sort((a, b) => (a.order || 0) - (b.order || 0));
+}
+
+/**
+ * Non-destructively creates missing `main-*` and `sub-*` documents in Firestore.
+ * Existing documents (including custom edits, hidden states, or products) are NEVER overwritten or deleted.
+ */
+export async function syncMissingMainCategoriesToFirestore(): Promise<{
+  addedCount: number;
+  alreadyComplete: boolean;
+}> {
+  const snap = await getDocs(collection(db, 'categories'));
+  const existingIds = new Set<string>();
+  snap.forEach((d) => existingIds.add(d.id));
+
+  let addedCount = 0;
+  for (const cat of MAIN_CATEGORIES_BLUEPRINT) {
+    if (existingIds.has(cat.id)) continue;
+    const { id, ...raw } = cat;
+    const payload: Record<string, any> = {
+      name: raw.name,
+      description: raw.description || '',
+      image: raw.image || '',
+      icon: raw.icon || 'Grid',
+      order: raw.order,
+      active: raw.active,
+    };
+    if (raw.parentId) payload.parentId = raw.parentId;
+    if (raw.slug) payload.slug = raw.slug;
+
+    await setDoc(doc(db, 'categories', id), payload);
+    addedCount++;
+  }
+
+  return {
+    addedCount,
+    alreadyComplete: addedCount === 0,
+  };
+}

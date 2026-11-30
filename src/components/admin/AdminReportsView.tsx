@@ -14,6 +14,7 @@ import {
   MapPin,
 } from 'lucide-react';
 import { Product, Category, Order, ProductRequest, StaffPermission } from '../../types';
+import { getMainCategories } from '../../lib/categoryHelpers';
 import { SmartImage } from '../common/SmartImage';
 
 interface AdminReportsViewProps {
@@ -236,7 +237,7 @@ export const AdminReportsView: React.FC<AdminReportsViewProps> = ({
             {products.length}
           </div>
           <span className="text-[11px] text-purple-700 font-semibold block">
-            {categories.length} أقسام • {pendingRequestsCount} رابط بانتظار التسعير
+            {getMainCategories(categories, { includeInactive: true, includeLegacy: false }).length} أقسام رئيسية • {pendingRequestsCount} رابط بانتظار التسعير
           </span>
         </div>
       </div>

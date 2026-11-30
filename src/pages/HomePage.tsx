@@ -22,6 +22,11 @@ import {
 import { Product, Category, Banner, StoreSettings } from '../types';
 import { ProductCard } from '../components/common/ProductCard';
 import { SmartImage } from '../components/common/SmartImage';
+import {
+  CategoryIcon,
+  doesProductBelongToCategory,
+  getVisibleMainCategoriesWithCounts,
+} from '../lib/categoryHelpers';
 
 interface HomePageProps {
   products: Product[];
@@ -29,7 +34,7 @@ interface HomePageProps {
   banners: Banner[];
   storeSettings?: StoreSettings;
   onSelectProduct: (product: Product) => void;
-  onSelectCategory: (categoryId: string) => void;
+  onSelectCategory: (categoryId: string, subcategoryId?: string | null) => void;
   onSelectBrand?: (brand: string) => void;
   onRefreshData?: () => void;
   setCurrentTab: (tab: string) => void;
@@ -148,15 +153,17 @@ export const HomePage: React.FC<HomePageProps> = ({
     [banners]
   );
 
-  const activeCategories = useMemo(
-    () => [...categories].filter((c) => c.active).sort((a, b) => (a.order || 0) - (b.order || 0)),
-    [categories]
+  const visibleMainCategories = useMemo(
+    () => getVisibleMainCategoriesWithCounts(categories, products),
+    [categories, products]
   );
 
   const showcaseProducts = useMemo(() => {
     if (activeShowcaseCatId === 'all') return products;
-    return products.filter((p) => p.categoryId === activeShowcaseCatId);
-  }, [products, activeShowcaseCatId]);
+    const activeCat = categories.find((c) => c.id === activeShowcaseCatId);
+    if (!activeCat) return products;
+    return products.filter((p) => doesProductBelongToCategory(p, activeCat, categories));
+  }, [products, categories, activeShowcaseCatId]);
 
   const visibleShowcaseProducts = useMemo(
     () => showcaseProducts.slice(0, discoverLimit),
@@ -472,59 +479,83 @@ export const HomePage: React.FC<HomePageProps> = ({
         </div>
       </section>
 
-      {/* 3. Categories Navigation Showcase */}
-      <section className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="w-2.5 h-6 bg-rose-800 rounded-full" />
-            <h3 className="text-lg sm:text-xl font-black text-gray-900">الأقسام الرئيسية</h3>
-          </div>
-          <div className="flex items-center gap-3">
-            {onRefreshData && (
+      {/* 3. Main Categories Navigation Showcase */}
+      {visibleMainCategories.length > 0 && (
+        <section className="space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="w-2.5 h-7 bg-rose-800 rounded-full" />
+              <div>
+                <h3 className="text-lg sm:text-xl font-black text-gray-900">الأقسام الرئيسية</h3>
+                <p className="text-[11px] sm:text-xs text-gray-500">
+                  تصفح أقسام المتجر الرئيسية واختر ما يناسب احتياجك
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3 shrink-0">
+              {onRefreshData && (
+                <button
+                  type="button"
+                  onClick={triggerRefresh}
+                  className="text-xs font-bold text-gray-500 hover:text-rose-800 flex items-center gap-1 cursor-pointer min-h-[44px] px-2"
+                  title="تحديث البيانات"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+                  <span className="hidden sm:inline">تحديث</span>
+                </button>
+              )}
               <button
                 type="button"
-                onClick={triggerRefresh}
-                className="text-xs font-bold text-gray-500 hover:text-rose-800 flex items-center gap-1 cursor-pointer"
-                title="تحديث البيانات"
+                onClick={() => setCurrentTab('categories')}
+                className="text-xs font-bold text-rose-800 hover:text-rose-950 flex items-center gap-1 cursor-pointer min-h-[44px] px-1"
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
-                <span className="hidden sm:inline">تحديث</span>
+                <span>عرض جميع الأقسام</span>
+                <ChevronLeft className="w-4 h-4" />
               </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setCurrentTab('categories')}
-              className="text-xs font-bold text-rose-800 hover:text-rose-950 flex items-center gap-1 cursor-pointer"
-            >
-              <span>عرض جميع الأقسام</span>
-              <ChevronLeft className="w-4 h-4" />
-            </button>
+            </div>
           </div>
-        </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
-          {activeCategories.slice(0, 10).map((cat) => (
-            <button
-              type="button"
-              key={cat.id}
-              onClick={() => onSelectCategory(cat.id)}
-              className="w-full group bg-white rounded-2xl p-3 border border-gray-200/80 hover:border-rose-400 shadow-xs hover:shadow-lg transition-all cursor-pointer flex flex-col items-center text-center active:scale-95"
-            >
-              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden bg-gray-100 mb-2.5 group-hover:scale-105 transition-transform duration-300">
-                <SmartImage
-                  src={cat.image}
-                  alt={cat.name}
-                  className="w-full h-full object-cover object-center"
-                />
-              </div>
-              <h4 className="text-xs font-bold text-gray-800 group-hover:text-rose-800 transition-colors line-clamp-1">
-                {cat.name}
-              </h4>
-              <span className="text-[10px] text-gray-400 mt-0.5">تصفح المنتجات</span>
-            </button>
-          ))}
-        </div>
-      </section>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+            {visibleMainCategories.map(({ category: cat, productsCount, subcategories }) => (
+              <button
+                type="button"
+                key={cat.id}
+                onClick={() => onSelectCategory(cat.id)}
+                className="w-full group bg-white rounded-2xl sm:rounded-3xl overflow-hidden border border-gray-200/80 hover:border-rose-400 shadow-xs hover:shadow-xl transition-all duration-300 cursor-pointer flex flex-col text-right active:scale-[0.98]"
+              >
+                <div className="relative aspect-4/3 w-full overflow-hidden bg-gray-100">
+                  <SmartImage
+                    src={cat.image}
+                    alt={cat.name}
+                    className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-gray-950/75 via-gray-950/15 to-transparent" />
+                  <div className="absolute top-2.5 right-2.5 w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/95 text-rose-800 shadow-md flex items-center justify-center group-hover:bg-rose-800 group-hover:text-white transition-colors">
+                    <CategoryIcon name={cat.icon} className="w-4 h-4 sm:w-5 sm:h-5" />
+                  </div>
+                  <div className="absolute bottom-2.5 right-3 left-3 flex items-center justify-between text-white">
+                    <span className="text-[11px] font-bold drop-shadow-xs">
+                      {productsCount} منتج
+                    </span>
+                    <ChevronLeft className="w-4 h-4 opacity-80 group-hover:-translate-x-1 transition-transform" />
+                  </div>
+                </div>
+
+                <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between gap-1.5">
+                  <h4 className="text-xs sm:text-sm font-black text-gray-900 group-hover:text-rose-800 transition-colors line-clamp-1">
+                    {cat.name}
+                  </h4>
+                  <p className="text-[11px] text-gray-500 line-clamp-1">
+                    {subcategories.length > 0
+                      ? `${subcategories.length} أقسام فرعية · تسوق الآن`
+                      : cat.description || 'تصفح المنتجات المتوفرة'}
+                  </p>
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* 4. Signature Sourcing Banner */}
       {showSourcing && (
@@ -833,7 +864,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             >
               الكل ({products.length})
             </button>
-            {activeCategories.map((cat) => (
+            {visibleMainCategories.map(({ category: cat, productsCount }) => (
               <button
                 key={cat.id}
                 type="button"
@@ -841,13 +872,15 @@ export const HomePage: React.FC<HomePageProps> = ({
                   setActiveShowcaseCatId(cat.id);
                   setDiscoverLimit(8);
                 }}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 transition-colors cursor-pointer ${
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 transition-colors cursor-pointer flex items-center gap-1.5 ${
                   activeShowcaseCatId === cat.id
                     ? 'bg-rose-800 text-white shadow-xs'
                     : 'bg-white border border-gray-200 text-gray-700 hover:bg-gray-100'
                 }`}
               >
-                {cat.name}
+                <CategoryIcon name={cat.icon} className="w-3.5 h-3.5" />
+                <span>{cat.name}</span>
+                <span className="text-[10px] opacity-75">({productsCount})</span>
               </button>
             ))}
           </div>

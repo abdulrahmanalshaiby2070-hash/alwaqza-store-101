@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Search,
   ShoppingCart,
@@ -6,6 +7,7 @@ import {
   User,
   Bell,
   Link as LinkIcon,
+  Link2,
   ShieldCheck,
   Menu,
   X,
@@ -16,6 +18,14 @@ import {
   Trash2,
   History,
   ArrowUpLeft,
+  ShoppingBag,
+  Package,
+  Headphones,
+  HelpCircle,
+  Store,
+  Settings,
+  ChevronLeft,
+  LogIn,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
@@ -86,6 +96,25 @@ export const Navbar: React.FC<NavbarProps> = ({
     setMobileMenuOpen(false);
     setSearchFocused(false);
   }, [currentTab]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMobileMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [mobileMenuOpen]);
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
@@ -284,11 +313,331 @@ export const Navbar: React.FC<NavbarProps> = ({
   const announcement =
     storeSettings?.announcementText || '«اخترها… ونحن نوصلها!» — اختيارك أسهل… ووصولك أسرع';
 
-  return (
-    <header
-      className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-gray-200 shadow-xs transition-all"
-      style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
+  const drawerGroups = [
+    {
+      id: 'shopping',
+      title: 'التسوق',
+      items: [
+        {
+          tab: 'products',
+          label: 'جميع المنتجات والعروض',
+          icon: ShoppingBag,
+        },
+        {
+          tab: 'my_requests',
+          label: 'طلبات التوفير بالروابط',
+          icon: Link2,
+        },
+      ],
+    },
+    {
+      id: 'orders',
+      title: 'الطلبات',
+      items: [
+        {
+          tab: 'my_orders',
+          label: 'طلباتي وتتبع الشحنات',
+          icon: Package,
+        },
+      ],
+    },
+    {
+      id: 'support',
+      title: 'التواصل والمساعدة',
+      items: [
+        {
+          tab: 'contact',
+          label: 'خدمة العملاء والتواصل',
+          icon: Headphones,
+        },
+        {
+          tab: 'faq',
+          label: 'الأسئلة الشائعة',
+          icon: HelpCircle,
+        },
+        {
+          tab: 'about',
+          label: 'من نحن - متجر الوقزة',
+          icon: Store,
+        },
+      ],
+    },
+    {
+      id: 'account_app',
+      title: 'الحساب والتطبيق',
+      items: [
+        {
+          tab: 'notifications',
+          label: 'سجل الإشعارات',
+          icon: Bell,
+          badgeCount: unreadNotificationsCount,
+        },
+        {
+          tab: 'settings',
+          label: 'إعدادات التطبيق',
+          icon: Settings,
+        },
+      ],
+    },
+  ];
+
+  const userDisplayName =
+    userProfile?.displayName || currentUser?.displayName || 'عميل متجر الوقزة';
+  const userSubtext =
+    currentUser?.email || userProfile?.phoneNumber || 'حساب مسجل في متجر الوقزة';
+
+  const navigationDrawer = (
+    <div
+      className={`fixed inset-0 z-50 md:hidden ${
+        mobileMenuOpen ? 'pointer-events-auto' : 'pointer-events-none'
+      }`}
+      aria-hidden={!mobileMenuOpen}
     >
+      {/* Backdrop */}
+      <div
+        onClick={() => setMobileMenuOpen(false)}
+        className={`fixed inset-0 bg-gray-950/55 backdrop-blur-[2px] transition-opacity duration-300 ${
+          mobileMenuOpen ? 'opacity-100' : 'opacity-0'
+        }`}
+      />
+
+      {/* Slide-over RTL Drawer (opens from the right side) */}
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-label="القائمة الجانبية"
+        dir="rtl"
+        className={`fixed top-0 bottom-0 right-0 w-[82vw] max-w-[340px] bg-white shadow-[-16px_0_40px_rgba(0,0,0,0.18)] flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-transform ${
+          mobileMenuOpen ? 'translate-x-0' : 'translate-x-full'
+        }`}
+        style={{
+          paddingTop: 'env(safe-area-inset-top, 0px)',
+          paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+        }}
+      >
+        {/* Drawer Header */}
+        <div className="px-4 pt-4 pb-3.5 border-b border-gray-100 bg-white shrink-0">
+          <div className="flex items-center justify-between gap-2.5">
+            <button
+              type="button"
+              onClick={() => handleNavigate('home')}
+              className="flex items-center gap-3 min-w-0 text-right cursor-pointer group active:scale-[0.98] transition-transform"
+            >
+              <div className="w-12 h-12 rounded-2xl bg-white border border-rose-100 shadow-xs overflow-hidden flex items-center justify-center p-1 shrink-0">
+                <img
+                  src="/assets/aistudio/SAVE_________________1199c6ee.jpg"
+                  alt="شعار متجر الوقزة"
+                  className="w-full h-full object-contain"
+                />
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-base font-black text-gray-900 leading-tight truncate">
+                  متجر الوقزة
+                </h2>
+                <p className="text-[11px] font-medium text-gray-500 mt-0.5 truncate">
+                  {storeSettings?.storeSlogan || 'اخترها… ونحن نوصلها!'}
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(false)}
+              className="w-10 h-10 rounded-xl bg-gray-50 hover:bg-rose-50 text-gray-500 hover:text-rose-800 border border-gray-200/80 flex items-center justify-center shrink-0 transition-colors active:scale-95 cursor-pointer"
+              aria-label="إغلاق القائمة"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          {/* Authenticated User Profile Card / Guest Welcome */}
+          {currentUser ? (
+            <button
+              type="button"
+              onClick={() => handleNavigate('account')}
+              className="mt-3.5 w-full flex items-center gap-3 p-2.5 rounded-2xl bg-rose-50/70 hover:bg-rose-50 border border-rose-100 text-right transition-colors active:scale-[0.99] cursor-pointer"
+            >
+              {userProfile?.photoURL ? (
+                <img
+                  src={userProfile.photoURL}
+                  alt={userDisplayName}
+                  referrerPolicy="no-referrer"
+                  className="w-10 h-10 rounded-full object-cover border-2 border-white shadow-xs shrink-0"
+                />
+              ) : (
+                <div className="w-10 h-10 rounded-full bg-rose-800 text-white text-sm font-black flex items-center justify-center shrink-0 shadow-xs">
+                  {userDisplayName.charAt(0).toUpperCase()}
+                </div>
+              )}
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-extrabold text-gray-900 truncate">
+                  {userDisplayName}
+                </p>
+                <p className="text-[11px] text-gray-500 truncate mt-0.5">
+                  {userSubtext}
+                </p>
+              </div>
+              <ChevronLeft className="w-4 h-4 text-rose-700 shrink-0" />
+            </button>
+          ) : (
+            <div className="mt-3.5 flex items-center justify-between gap-2 px-3 py-2.5 rounded-2xl bg-gray-50 border border-gray-100">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="w-8 h-8 rounded-full bg-rose-50 text-rose-800 flex items-center justify-center shrink-0">
+                  <User className="w-4 h-4" />
+                </div>
+                <span className="text-xs font-semibold text-gray-600 truncate">
+                  أهلاً بك ضيفنا العزيز
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onOpenAuth();
+                }}
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-rose-800 hover:bg-rose-900 text-white text-[11px] font-bold shrink-0 transition-colors active:scale-95 cursor-pointer"
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                <span>دخول</span>
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Scrollable Drawer Body */}
+        <nav
+          aria-label="أقسام التطبيق"
+          className="flex-1 overflow-y-auto overscroll-contain px-3.5 py-3.5 space-y-4"
+        >
+          {/* Featured Action: External Product Request + Conditional Admin Portal */}
+          <div className="space-y-2">
+            <button
+              type="button"
+              onClick={() => handleNavigate('request_link')}
+              className={`w-full flex items-center justify-between gap-2.5 p-3 rounded-2xl text-right transition-all active:scale-[0.98] cursor-pointer shadow-xs ${
+                currentTab === 'request_link'
+                  ? 'bg-rose-950 text-white ring-2 ring-amber-400/70'
+                  : 'bg-gradient-to-l from-rose-900 via-rose-800 to-rose-900 text-white hover:from-rose-950 hover:to-rose-900'
+              }`}
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-amber-400 text-rose-950 flex items-center justify-center shrink-0">
+                  <LinkIcon className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-extrabold leading-snug truncate">
+                    أرسل رابط منتج خارجي لنوفرها لك
+                  </p>
+                  <p className="text-[10px] text-rose-100/90 mt-0.5 truncate">
+                    خدمة التوفير الحصرية من المواقع العالمية
+                  </p>
+                </div>
+              </div>
+              <ChevronLeft className="w-4 h-4 text-amber-300 shrink-0" />
+            </button>
+
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => handleNavigate('admin')}
+                className={`w-full flex items-center justify-between gap-2.5 p-3 rounded-2xl text-right border transition-all active:scale-[0.98] cursor-pointer ${
+                  currentTab === 'admin'
+                    ? 'bg-amber-100 border-amber-400 text-amber-950 ring-1 ring-amber-300'
+                    : 'bg-amber-50 hover:bg-amber-100/80 border-amber-200 text-gray-900'
+                }`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-amber-400/25 text-amber-800 flex items-center justify-center shrink-0">
+                    <ShieldCheck className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-extrabold leading-snug truncate">
+                      قائمة المسؤول والتحكم بالمتجر
+                    </p>
+                    <p className="text-[10px] text-amber-800/80 mt-0.5 truncate">
+                      لوحة التحكم والإدارة
+                    </p>
+                  </div>
+                </div>
+                <ChevronLeft className="w-4 h-4 text-amber-700 shrink-0" />
+              </button>
+            )}
+          </div>
+
+          {/* Categorized Navigation Groups */}
+          {drawerGroups.map((group, groupIndex) => (
+            <div
+              key={group.id}
+              className={groupIndex > 0 ? 'pt-3 border-t border-gray-100' : ''}
+            >
+              <h3 className="px-2 mb-1.5 text-[11px] font-extrabold text-gray-400">
+                {group.title}
+              </h3>
+              <div className="space-y-1">
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = currentTab === item.tab;
+                  return (
+                    <button
+                      key={item.tab}
+                      type="button"
+                      onClick={() => handleNavigate(item.tab)}
+                      className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2 min-h-[46px] rounded-xl text-right transition-all active:scale-[0.98] cursor-pointer ${
+                        isActive
+                          ? 'bg-rose-50 text-rose-800 font-bold'
+                          : 'text-gray-700 hover:bg-gray-50 active:bg-rose-50/50 font-semibold'
+                      }`}
+                    >
+                      <span className="flex items-center gap-3 min-w-0">
+                        <span
+                          className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
+                            isActive
+                              ? 'bg-rose-100/90 text-rose-800'
+                              : 'bg-gray-100 text-gray-500'
+                          }`}
+                        >
+                          <Icon className="w-[18px] h-[18px]" />
+                        </span>
+                        <span className="text-[13px] leading-snug truncate">
+                          {item.label}
+                        </span>
+                      </span>
+
+                      <span className="flex items-center gap-1.5 shrink-0">
+                        {typeof item.badgeCount === 'number' && item.badgeCount > 0 && (
+                          <span className="min-w-[20px] h-5 px-1.5 rounded-lg bg-rose-800 text-white text-[10px] font-black flex items-center justify-center tabular-nums">
+                            {item.badgeCount > 99 ? '99+' : item.badgeCount}
+                          </span>
+                        )}
+                        <ChevronLeft
+                          className={`w-4 h-4 ${
+                            isActive ? 'text-rose-700' : 'text-gray-300'
+                          }`}
+                        />
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </nav>
+
+        {/* Subtle Drawer Footer */}
+        <div className="px-4 py-3 border-t border-gray-100 bg-gray-50/70 flex items-center justify-between text-[11px] text-gray-400 shrink-0">
+          <span className="font-bold text-gray-500">متجر الوقزة</span>
+          <span>اخترها… ونحن نوصلها!</span>
+        </div>
+      </aside>
+    </div>
+  );
+
+  return (
+    <>
+      <header
+        className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-gray-200 shadow-xs transition-all"
+        style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
+      >
       {/* Top micro bar for store highlights */}
       {showAnnouncement && (
         <div className="bg-rose-900 text-white text-[11px] sm:text-xs py-1 px-3 md:px-6">
@@ -552,101 +901,11 @@ export const Navbar: React.FC<NavbarProps> = ({
           </form>
           {renderSearchDropdown()}
         </div>
-
-        {/* Mobile Dropdown Menu */}
-        {mobileMenuOpen && (
-          <div className="md:hidden mt-2 pt-2 border-t border-gray-200 space-y-2 pb-2 animate-in fade-in slide-in-from-top-2 duration-200">
-            <button
-              type="button"
-              onClick={() => handleNavigate('request_link')}
-              className="w-full flex items-center justify-between p-3 rounded-xl bg-gradient-to-l from-rose-100/70 to-amber-50 text-rose-900 font-bold text-xs sm:text-sm border border-rose-200 shadow-xs cursor-pointer"
-            >
-              <span className="flex items-center gap-2">
-                <LinkIcon className="w-4 h-4 text-rose-700" />
-                أرسل رابط منتج خارجي لنوفرها لك
-              </span>
-              <span className="bg-amber-400 text-rose-950 text-[10px] px-2 py-0.5 rounded-full font-bold">
-                خدمة حصرية
-              </span>
-            </button>
-
-            {isAdmin && (
-              <button
-                type="button"
-                onClick={() => handleNavigate('admin')}
-                className="w-full flex items-center justify-between p-3 rounded-xl bg-gradient-to-l from-amber-500/20 via-amber-400/10 to-rose-900/10 text-gray-900 font-extrabold text-xs sm:text-sm border border-amber-300 shadow-xs cursor-pointer"
-              >
-                <span className="flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-amber-700" />
-                  <span>قائمة المسؤول والتحكم بالمتجر</span>
-                </span>
-                <span className="bg-amber-400 text-rose-950 text-[10px] px-2 py-0.5 rounded-full font-black">
-                  لوحة التحكم
-                </span>
-              </button>
-            )}
-
-            <div className="grid grid-cols-2 gap-2 text-xs font-semibold">
-              <button
-                type="button"
-                onClick={() => handleNavigate('products')}
-                className="p-2.5 rounded-lg bg-gray-50 text-gray-800 text-right hover:bg-gray-100 cursor-pointer"
-              >
-                جميع المنتجات والعروض
-              </button>
-              <button
-                type="button"
-                onClick={() => handleNavigate('my_orders')}
-                className="p-2.5 rounded-lg bg-gray-50 text-gray-800 text-right hover:bg-gray-100 cursor-pointer"
-              >
-                طلباتي وتتبع الشحنات
-              </button>
-              <button
-                type="button"
-                onClick={() => handleNavigate('my_requests')}
-                className="p-2.5 rounded-lg bg-gray-50 text-gray-800 text-right hover:bg-gray-100 cursor-pointer"
-              >
-                طلبات التوفير بالروابط
-              </button>
-              <button
-                type="button"
-                onClick={() => handleNavigate('notifications')}
-                className="p-2.5 rounded-lg bg-gray-50 text-gray-800 text-right hover:bg-gray-100 cursor-pointer"
-              >
-                سجل الإشعارات
-              </button>
-              <button
-                type="button"
-                onClick={() => handleNavigate('about')}
-                className="p-2.5 rounded-lg bg-gray-50 text-gray-800 text-right hover:bg-gray-100 cursor-pointer"
-              >
-                من نحن - متجر الوقزة
-              </button>
-              <button
-                type="button"
-                onClick={() => handleNavigate('faq')}
-                className="p-2.5 rounded-lg bg-gray-50 text-gray-800 text-right hover:bg-gray-100 cursor-pointer"
-              >
-                الأسئلة الشائعة
-              </button>
-              <button
-                type="button"
-                onClick={() => handleNavigate('settings')}
-                className="p-2.5 rounded-lg bg-gray-50 text-gray-800 text-right hover:bg-gray-100 cursor-pointer"
-              >
-                إعدادات التطبيق
-              </button>
-              <button
-                type="button"
-                onClick={() => handleNavigate('contact')}
-                className="p-2.5 rounded-lg bg-gray-50 text-gray-800 text-right hover:bg-gray-100 cursor-pointer"
-              >
-                خدمة العملاء والتواصل
-              </button>
-            </div>
-          </div>
-        )}
       </div>
     </header>
+    {typeof document !== 'undefined'
+      ? createPortal(navigationDrawer, document.body)
+      : navigationDrawer}
+    </>
   );
 };

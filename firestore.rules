@@ -146,7 +146,8 @@ service cloud.firestore {
       return data.keys().hasAll(['name', 'price', 'categoryId', 'inStock']) &&
         data.keys().hasOnly([
           'name', 'description', 'price', 'originalPrice', 'costPrice', 'discountPercentage',
-          'categoryId', 'categoryName', 'brand', 'sellerName', 'sku', 'images', 'featured', 'bestSeller',
+          'categoryId', 'categoryName', 'mainCategoryId', 'subcategoryId', 'subcategoryName',
+          'brand', 'sellerName', 'sku', 'images', 'featured', 'bestSeller',
           'latest', 'inStock', 'stockCount', 'salesCount', 'colors', 'sizes', 'specifications',
           'rating', 'reviewsCount', 'createdAt'
         ]) &&
@@ -158,6 +159,9 @@ service cloud.firestore {
         (!('discountPercentage' in data) || (data.discountPercentage is number && data.discountPercentage >= 0 && data.discountPercentage <= 100)) &&
         data.categoryId is string && data.categoryId.size() <= 128 &&
         (!('categoryName' in data) || (data.categoryName is string && data.categoryName.size() <= 128)) &&
+        (!('mainCategoryId' in data) || (data.mainCategoryId is string && data.mainCategoryId.size() <= 128)) &&
+        (!('subcategoryId' in data) || (data.subcategoryId is string && data.subcategoryId.size() <= 128)) &&
+        (!('subcategoryName' in data) || (data.subcategoryName is string && data.subcategoryName.size() <= 128)) &&
         (!('brand' in data) || (data.brand is string && data.brand.size() <= 128)) &&
         (!('sellerName' in data) || (data.sellerName is string && data.sellerName.size() <= 128)) &&
         (!('sku' in data) || (data.sku is string && data.sku.size() <= 64)) &&
@@ -190,11 +194,13 @@ service cloud.firestore {
 
     function isValidCategory(data) {
       return data.keys().hasAll(['name', 'order', 'active']) &&
-        data.keys().hasOnly(['name', 'description', 'image', 'icon', 'order', 'active']) &&
+        data.keys().hasOnly(['name', 'description', 'image', 'icon', 'order', 'active', 'parentId', 'slug']) &&
         data.name is string && data.name.size() > 0 && data.name.size() <= 128 &&
         (!('description' in data) || (data.description is string && data.description.size() <= 512)) &&
         (!('image' in data) || (data.image is string && data.image.size() <= 262144)) &&
         (!('icon' in data) || (data.icon is string && data.icon.size() <= 64)) &&
+        (!('parentId' in data) || (data.parentId is string && data.parentId.size() <= 128)) &&
+        (!('slug' in data) || (data.slug is string && data.slug.size() <= 64)) &&
         data.order is number &&
         data.active is bool;
     }

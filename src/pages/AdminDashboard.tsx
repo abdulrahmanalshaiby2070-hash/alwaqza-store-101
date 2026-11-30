@@ -54,6 +54,7 @@ import {
   updateDoc,
   deleteDoc,
   setDoc,
+  deleteField,
 } from 'firebase/firestore';
 import {
   db,
@@ -86,6 +87,17 @@ import {
   ProductReview,
 } from '../types';
 import { checkAndSeedInitialData, INITIAL_SETTINGS } from '../lib/seedData';
+import {
+  CATEGORY_DEFAULT_IMAGES,
+  CATEGORY_ICON_OPTIONS,
+  CategoryIcon,
+  doesProductBelongToCategory,
+  getCategoryProducts,
+  getMainCategories,
+  getSubcategories,
+  isLegacySeedCategory,
+  syncMissingMainCategoriesToFirestore,
+} from '../lib/categoryHelpers';
 import { SmartImage } from '../components/common/SmartImage';
 import { ImageUploader } from '../components/common/ImageUploader';
 import { ConfirmModal } from '../components/common/ConfirmModal';
@@ -223,6 +235,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const categoryFormRef = useRef<HTMLFormElement | null>(null);
   const bannerFormRef = useRef<HTMLFormElement | null>(null);
+  const hasAutoSyncedCategoriesRef = useRef(false);
 
   // Confirm modal
   const [confirmState, setConfirmState] = useState<{
@@ -263,6 +276,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     discountPercentage: 0,
     categoryId: '',
     categoryName: '',
+    mainCategoryId: '',
+    subcategoryId: '',
+    subcategoryName: '',
     brand: '',
     sellerName: '',
     sku: '',
@@ -283,6 +299,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [catImage, setCatImage] = useState('');
   const [catDesc, setCatDesc] = useState('');
   const [catOrder, setCatOrder] = useState(1);
+  const [catIcon, setCatIcon] = useState('Grid');
+  const [catParentId, setCatParentId] = useState('');
+  const [catActive, setCatActive] = useState(true);
+  const [syncingCategories, setSyncingCategories] = useState(false);
 
   // Banner form (Add + Edit)
   const [editingBanner, setEditingBanner] = useState<Banner | null>(null);
@@ -440,8 +460,30 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       prodSnap.forEach((d) => prodList.push({ id: d.id, ...d.data() } as Product));
       setProducts(prodList);
 
-      const catList: Category[] = [];
+      let catList: Category[] = [];
       catSnap.forEach((d) => catList.push({ id: d.id, ...d.data() } as Category));
+
+      // Non-destructively provision missing main/subcategories once when authorized Admin loads
+      if (
+        !hasAutoSyncedCategoriesRef.current &&
+        (isFirebaseAdminLinked || isStaff) &&
+        hasPermission('manage_categories') &&
+        !catList.some((c) => c.id.startsWith('main-'))
+      ) {
+        hasAutoSyncedCategoriesRef.current = true;
+        try {
+          const syncRes = await syncMissingMainCategoriesToFirestore();
+          if (syncRes.addedCount > 0) {
+            const refreshedCatSnap = await getDocs(collection(db, 'categories'));
+            catList = [];
+            refreshedCatSnap.forEach((d) => catList.push({ id: d.id, ...d.data() } as Category));
+            onRefreshData();
+          }
+        } catch (syncErr) {
+          console.warn('Auto-sync main categories skipped:', syncErr);
+        }
+      }
+
       catList.sort((a, b) => (a.order || 0) - (b.order || 0));
       setCategories(catList);
 
@@ -672,8 +714,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       showToast('يرجى إدخال سعر بيع صحيح للمنتج.');
       return;
     }
-    if (!productForm.categoryId) {
-      showToast('يرجى اختيار قسم للمنتج أو إضافة قسم جديد أولاً.');
+    const effectiveMainId = productForm.mainCategoryId || productForm.categoryId;
+    if (!effectiveMainId) {
+      showToast('يرجى اختيار القسم الرئيسي للمنتج أو إضافة قسم جديد أولاً.');
       return;
     }
 
@@ -695,7 +738,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         .map((s) => ({ label: s.label.trim(), value: s.value.trim() }))
         .filter((s) => s.label && s.value);
 
-      const selectedCat = categories.find((c) => c.id === productForm.categoryId);
+      const selectedMainCat = categories.find((c) => c.id === effectiveMainId);
+      const selectedSubCat = productForm.subcategoryId
+        ? categories.find((c) => c.id === productForm.subcategoryId)
+        : undefined;
 
       const payload: Record<string, any> = {
         name: trimmedName,
@@ -704,8 +750,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         originalPrice: Number(productForm.originalPrice) || numericPrice,
         costPrice: Math.max(0, Number(productForm.costPrice) || 0),
         discountPercentage: Math.max(0, Math.min(100, Number(productForm.discountPercentage) || 0)),
-        categoryId: productForm.categoryId,
-        categoryName: selectedCat?.name || productForm.categoryName || 'عام',
+        categoryId: effectiveMainId,
+        categoryName: selectedMainCat?.name || productForm.categoryName || 'عام',
+        mainCategoryId: effectiveMainId,
         images:
           imagesArr.length > 0
             ? imagesArr
@@ -721,6 +768,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         specifications: specsArr,
         createdAt: editingProduct ? editingProduct.createdAt : new Date().toISOString(),
       };
+
+      if (selectedSubCat) {
+        payload.subcategoryId = selectedSubCat.id;
+        payload.subcategoryName = selectedSubCat.name;
+      } else if (productForm.subcategoryId) {
+        payload.subcategoryId = productForm.subcategoryId;
+        if (productForm.subcategoryName) payload.subcategoryName = productForm.subcategoryName;
+      } else if (editingProduct) {
+        payload.subcategoryId = deleteField();
+        payload.subcategoryName = deleteField();
+      }
 
       if (productForm.brand.trim()) payload.brand = productForm.brand.trim();
       if (productForm.sellerName.trim()) payload.sellerName = productForm.sellerName.trim();
@@ -834,6 +892,37 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   // ==================== Categories Handlers ====================
+  const resetCategoryForm = (defaultOrder?: number) => {
+    setEditingCategory(null);
+    setCatName('');
+    setCatDesc('');
+    setCatImage('');
+    setCatIcon('Grid');
+    setCatParentId('');
+    setCatActive(true);
+    setCatOrder(defaultOrder ?? getMainCategories(categories, { includeInactive: true }).length + 1);
+  };
+
+  const handleSyncMainCategories = async () => {
+    if (syncingCategories) return;
+    setSyncingCategories(true);
+    try {
+      const res = await syncMissingMainCategoriesToFirestore();
+      if (res.alreadyComplete) {
+        showToast('الأقسام الرئيسية الـ 8 والأقسام الفرعية متزامنة بالكامل بالفعل.');
+      } else {
+        showToast(`تم تثبيت ومزامنة ${res.addedCount} قسم رئيسي وفرعي في قاعدة البيانات بنجاح!`);
+      }
+      fetchAllAdminData();
+      onRefreshData();
+    } catch (err) {
+      logFirestoreError(err, OperationType.WRITE, 'categories');
+      showToast(getFriendlyFirestoreErrorMessage(err, isFirebaseAdminLinked));
+    } finally {
+      setSyncingCategories(false);
+    }
+  };
+
   const handleSaveCategory = async (e: React.FormEvent) => {
     e.preventDefault();
     if (savingCategory) return;
@@ -843,27 +932,35 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
     setSavingCategory(true);
     try {
-      const payload = {
+      const parentCat = catParentId ? categories.find((c) => c.id === catParentId) : undefined;
+      const payload: Record<string, any> = {
         name: catName.trim(),
         description: catDesc.trim(),
         image:
           catImage.trim() ||
-          'https://images.unsplash.com/photo-1546868871-7041f2a55e12?w=600',
+          parentCat?.image ||
+          CATEGORY_DEFAULT_IMAGES.misc,
+        icon: catIcon || 'Grid',
         order: Number(catOrder) || categories.length + 1,
-        active: editingCategory ? editingCategory.active : true,
+        active: catActive,
       };
+      if (catParentId) {
+        payload.parentId = catParentId;
+      } else if (editingCategory?.parentId) {
+        payload.parentId = deleteField();
+      }
+      if (editingCategory?.slug) {
+        payload.slug = editingCategory.slug;
+      }
+
       if (editingCategory) {
         await updateDoc(doc(db, 'categories', editingCategory.id), payload);
         showToast('تم تحديث بيانات القسم بنجاح!');
       } else {
         await addDoc(collection(db, 'categories'), payload);
-        showToast('تمت إضافة القسم الجديد بنجاح!');
+        showToast(catParentId ? 'تمت إضافة القسم الفرعي بنجاح!' : 'تمت إضافة القسم الرئيسي الجديد بنجاح!');
       }
-      setEditingCategory(null);
-      setCatName('');
-      setCatDesc('');
-      setCatImage('');
-      setCatOrder(categories.length + 2);
+      resetCategoryForm(categories.length + 2);
       fetchAllAdminData();
       onRefreshData();
     } catch (err) {
@@ -1590,6 +1687,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           hasPermission={(perm: StaffPermission) => isSuperAdmin || hasPermission(perm)}
           onNavigateTab={setActiveSubTab}
           onQuickAddProduct={() => {
+            const firstMain =
+              getMainCategories(categories, { includeInactive: true })[0] || categories[0];
             setEditingProduct(null);
             setProductForm({
               name: '',
@@ -1598,8 +1697,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               originalPrice: 0,
               costPrice: 0,
               discountPercentage: 0,
-              categoryId: categories[0]?.id || '',
-              categoryName: categories[0]?.name || '',
+              categoryId: firstMain?.id || '',
+              categoryName: firstMain?.name || '',
+              mainCategoryId: firstMain?.id || '',
+              subcategoryId: '',
+              subcategoryName: '',
               brand: '',
               sellerName: 'متجر الوقزة المعتمد',
               sku: '',
@@ -2366,6 +2468,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             <button
               onClick={() => {
+                const firstMain =
+                  getMainCategories(categories, { includeInactive: true })[0] || categories[0];
                 setEditingProduct(null);
                 setProductForm({
                   name: '',
@@ -2374,8 +2478,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   originalPrice: 0,
                   costPrice: 0,
                   discountPercentage: 0,
-                  categoryId: categories[0]?.id || '',
-                  categoryName: categories[0]?.name || '',
+                  categoryId: firstMain?.id || '',
+                  categoryName: firstMain?.name || '',
+                  mainCategoryId: firstMain?.id || '',
+                  subcategoryId: '',
+                  subcategoryName: '',
                   brand: '',
                   sellerName: 'متجر الوقزة المعتمد',
                   sku: '',
@@ -2416,7 +2523,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               className="bg-gray-50 border border-gray-300 rounded-xl px-3 py-2 font-bold"
             >
               <option value="all">كافة الأقسام</option>
-              {categories.map((c) => (
+              {getMainCategories(categories, { includeInactive: true, includeLegacy: true }).map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
                 </option>
@@ -2457,12 +2564,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       ? p.name.toLowerCase().includes(q) ||
                         (p.brand || '').toLowerCase().includes(q) ||
                         (p.sku || '').toLowerCase().includes(q) ||
-                        p.categoryName?.toLowerCase().includes(q)
+                        p.categoryName?.toLowerCase().includes(q) ||
+                        p.subcategoryName?.toLowerCase().includes(q)
                       : true;
+                    const filterCatObj =
+                      productCategoryFilter !== 'all'
+                        ? categories.find((c) => c.id === productCategoryFilter)
+                        : undefined;
                     const matchesCategory =
                       productCategoryFilter === 'all'
                         ? true
-                        : p.categoryId === productCategoryFilter;
+                        : filterCatObj
+                        ? doesProductBelongToCategory(p, filterCatObj, categories)
+                        : p.categoryId === productCategoryFilter || p.mainCategoryId === productCategoryFilter;
                     const matchesStock =
                       productStockFilter === 'all'
                         ? true
@@ -2489,7 +2603,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           {p.sku || p.description}
                         </span>
                       </td>
-                      <td className="p-3 text-gray-600 font-bold">{p.categoryName}</td>
+                      <td className="p-3 text-gray-600 font-bold">
+                        <span className="block">{p.categoryName}</span>
+                        {p.subcategoryName && (
+                          <span className="block text-[10px] text-rose-700 font-semibold mt-0.5">
+                            {p.subcategoryName}
+                          </span>
+                        )}
+                      </td>
                       <td className="p-3">
                         <span className="font-black text-rose-950 font-mono block">${p.price}</span>
                         {p.costPrice ? (
@@ -2567,6 +2688,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <div className="flex items-center gap-1">
                           <button
                             onClick={() => {
+                              const matchedCat = categories.find((c) => c.id === p.categoryId);
+                              const resolvedMainId =
+                                p.mainCategoryId ||
+                                matchedCat?.parentId ||
+                                p.categoryId;
+                              const resolvedSubId =
+                                p.subcategoryId ||
+                                (matchedCat?.parentId ? matchedCat.id : '');
+                              const resolvedSubName =
+                                p.subcategoryName ||
+                                (resolvedSubId
+                                  ? categories.find((c) => c.id === resolvedSubId)?.name || ''
+                                  : '');
                               setEditingProduct(p);
                               setProductForm({
                                 name: p.name,
@@ -2575,8 +2709,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 originalPrice: p.originalPrice || p.price,
                                 costPrice: p.costPrice || 0,
                                 discountPercentage: p.discountPercentage || 0,
-                                categoryId: p.categoryId,
+                                categoryId: resolvedMainId,
                                 categoryName: p.categoryName,
+                                mainCategoryId: resolvedMainId,
+                                subcategoryId: resolvedSubId,
+                                subcategoryName: resolvedSubName,
                                 brand: p.brand || '',
                                 sellerName: p.sellerName || '',
                                 sku: p.sku || '',
@@ -2746,27 +2883,68 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </div>
                   )}
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block font-bold text-gray-700 mb-1">القسم</label>
+                      <label className="block font-bold text-gray-700 mb-1">القسم الرئيسي</label>
                       <select
                         required
-                        value={productForm.categoryId}
-                        onChange={(e) =>
-                          setProductForm({ ...productForm, categoryId: e.target.value })
-                        }
+                        value={productForm.mainCategoryId || productForm.categoryId}
+                        onChange={(e) => {
+                          const nextMainId = e.target.value;
+                          const mainCat = categories.find((c) => c.id === nextMainId);
+                          setProductForm({
+                            ...productForm,
+                            categoryId: nextMainId,
+                            mainCategoryId: nextMainId,
+                            categoryName: mainCat?.name || '',
+                            subcategoryId: '',
+                            subcategoryName: '',
+                          });
+                        }}
                         className="w-full px-3 py-2 border border-gray-300 rounded-xl font-bold"
                       >
                         <option value="" disabled>
-                          -- اختر القسم --
+                          -- اختر القسم الرئيسي --
                         </option>
-                        {categories.map((c) => (
+                        {getMainCategories(categories, { includeInactive: true, includeLegacy: true }).map((c) => (
                           <option key={c.id} value={c.id}>
-                            {c.name}
+                            {c.name}{!c.active ? ' (مخفي)' : ''}
                           </option>
                         ))}
                       </select>
                     </div>
+                    <div>
+                      <label className="block font-bold text-gray-700 mb-1">
+                        القسم الفرعي (اختياري)
+                      </label>
+                      <select
+                        value={productForm.subcategoryId}
+                        onChange={(e) => {
+                          const nextSubId = e.target.value;
+                          const subCat = categories.find((c) => c.id === nextSubId);
+                          setProductForm({
+                            ...productForm,
+                            subcategoryId: nextSubId,
+                            subcategoryName: subCat?.name || '',
+                          });
+                        }}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-xl font-bold"
+                      >
+                        <option value="">-- بدون قسم فرعي --</option>
+                        {getSubcategories(
+                          productForm.mainCategoryId || productForm.categoryId,
+                          categories,
+                          true
+                        ).map((sub) => (
+                          <option key={sub.id} value={sub.id}>
+                            {sub.name}{!sub.active ? ' (مخفي)' : ''}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block font-bold text-gray-700 mb-1">الكمية في المخزون</label>
                       <input
@@ -2965,48 +3143,172 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
       )}
 
-      {/* ==================== TAB 5: Categories Management ==================== */}
+      {/* ==================== TAB 5: Categories & Subcategories Management ==================== */}
       {activeSubTab === 'categories' && hasPermission('manage_categories') && (
         <div className="bg-white rounded-3xl p-5 sm:p-6 border border-gray-200/90 shadow-sm space-y-6">
-          <div className="border-b border-gray-100 pb-4">
-            <h2 className="text-lg font-black text-gray-900">إدارة الأقسام والتصنيفات</h2>
-            <p className="text-xs text-gray-500">إضافة، تعديل، ترتيب، وتفعيل أقسام المتجر</p>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gray-100 pb-4">
+            <div>
+              <h2 className="text-lg font-black text-gray-900">
+                إدارة الأقسام الرئيسية والأقسام الفرعية
+              </h2>
+              <p className="text-xs text-gray-500">
+                تحكم كامل بالأقسام الـ 8 الرئيسية والأقسام الفرعية، الأيقونات، الصور، وإظهار أو إخفاء الأقسام للعملاء
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleSyncMainCategories}
+              disabled={syncingCategories}
+              className="py-2.5 px-4 bg-amber-400 hover:bg-amber-500 disabled:opacity-60 text-gray-950 font-black rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-xs shrink-0"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${syncingCategories ? 'animate-spin' : ''}`} />
+              <span>
+                {syncingCategories
+                  ? 'جارٍ المزامنة...'
+                  : 'تثبيت ومزامنة الأقسام الرئيسية الـ 8 والفرعية'}
+              </span>
+            </button>
           </div>
 
           <form
             ref={categoryFormRef}
             onSubmit={handleSaveCategory}
-            className="p-4 bg-gray-50 rounded-2xl border border-gray-200 space-y-3 text-xs"
+            className="p-4 sm:p-5 bg-gray-50 rounded-2xl border border-gray-200 space-y-4 text-xs"
           >
-            <h4 className="font-bold text-gray-900">
-              {editingCategory ? `تعديل قسم: ${editingCategory.name}` : '+ إضافة قسم جديد للمتجر:'}
-            </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <input
-                type="text"
-                required
-                value={catName}
-                onChange={(e) => setCatName(e.target.value)}
-                placeholder="اسم القسم"
-                className="px-3 py-2 border border-gray-300 rounded-xl bg-white"
-              />
+            <div className="flex items-center justify-between">
+              <h4 className="font-black text-sm text-gray-900">
+                {editingCategory
+                  ? `تعديل: ${editingCategory.name}`
+                  : catParentId
+                  ? `+ إضافة قسم فرعي جديد تحت «${
+                      categories.find((c) => c.id === catParentId)?.name || ''
+                    }»:`
+                  : '+ إضافة قسم رئيسي أو فرعي جديد:'}
+              </h4>
+              {(editingCategory || catParentId) && (
+                <button
+                  type="button"
+                  onClick={() => resetCategoryForm()}
+                  className="text-xs font-bold text-gray-500 hover:text-rose-800 cursor-pointer"
+                >
+                  إعادة تعيين النموذج
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block font-bold text-gray-700 mb-1">اسم القسم</label>
+                <input
+                  type="text"
+                  required
+                  value={catName}
+                  onChange={(e) => setCatName(e.target.value)}
+                  placeholder="مثال: قسم الرجال أو ملابس شتوية"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-xl bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-gray-700 mb-1">نوع القسم (رئيسي / فرعي)</label>
+                <select
+                  value={catParentId}
+                  onChange={(e) => setCatParentId(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-xl bg-white font-bold"
+                >
+                  <option value="">قسم رئيسي مستقل</option>
+                  {getMainCategories(categories, { includeInactive: true, includeLegacy: true })
+                    .filter((m) => m.id !== editingCategory?.id)
+                    .map((m) => (
+                      <option key={m.id} value={m.id}>
+                        قسم فرعي داخل: {m.name}
+                      </option>
+                    ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-bold text-gray-700 mb-1">ترتيب العرض</label>
+                <input
+                  type="number"
+                  value={catOrder}
+                  onChange={(e) => setCatOrder(Number(e.target.value))}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-xl bg-white"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block font-bold text-gray-700 mb-1">وصف القسم</label>
               <input
                 type="text"
                 value={catDesc}
                 onChange={(e) => setCatDesc(e.target.value)}
-                placeholder="وصف مختصر للقسم"
-                className="px-3 py-2 border border-gray-300 rounded-xl bg-white"
+                placeholder="وصف مختصر يظهر للعملاء داخل بطاقة القسم"
+                className="w-full px-3 py-2 border border-gray-300 rounded-xl bg-white"
               />
             </div>
 
-            <ImageUploader
-              mode="single"
-              folder="categories"
-              label="صورة القسم"
-              hint="اختياري — ارفع من الجهاز أو أضف رابطاً"
-              value={catImage}
-              onChange={setCatImage}
-            />
+            {/* Visual Icon Picker */}
+            <div className="space-y-1.5">
+              <label className="block font-bold text-gray-700">أيقونة القسم:</label>
+              <div className="flex flex-wrap gap-1.5">
+                {CATEGORY_ICON_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setCatIcon(opt.value)}
+                    title={opt.label}
+                    className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] font-bold transition-all cursor-pointer ${
+                      catIcon === opt.value
+                        ? 'bg-rose-800 text-white border-rose-800 shadow-xs'
+                        : 'bg-white text-gray-700 border-gray-200 hover:border-rose-300'
+                    }`}
+                  >
+                    <CategoryIcon name={opt.value} className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">{opt.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <ImageUploader
+                mode="single"
+                folder="categories"
+                label="صورة القسم"
+                hint="ارفع صورة من جهازك، أدخل رابطاً، أو اختر تصميماً مدمجاً أدناه"
+                value={catImage}
+                onChange={setCatImage}
+              />
+              <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                <span className="text-gray-500 font-bold">تصاميم سريعة:</span>
+                <button
+                  type="button"
+                  onClick={() => setCatImage(CATEGORY_DEFAULT_IMAGES.deals)}
+                  className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-800 border border-rose-200 font-bold cursor-pointer hover:bg-rose-100"
+                >
+                  تصميم العروض والتخفيضات
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCatImage(CATEGORY_DEFAULT_IMAGES.misc)}
+                  className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold cursor-pointer hover:bg-emerald-100"
+                >
+                  تصميم المنتجات المتنوعة
+                </button>
+              </div>
+            </div>
+
+            <label className="flex items-center gap-2 cursor-pointer font-bold text-gray-800">
+              <input
+                type="checkbox"
+                checked={catActive}
+                onChange={(e) => setCatActive(e.target.checked)}
+                className="w-4 h-4 rounded text-rose-800"
+              />
+              <span>القسم مفعّل (يظهر للعملاء تلقائياً عند توفر منتجات بداخله)</span>
+            </label>
 
             <div className="flex gap-2">
               <button
@@ -3017,19 +3319,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 {savingCategory
                   ? 'جارٍ الحفظ...'
                   : editingCategory
-                  ? 'حفظ التعديل'
-                  : 'إضافة القسم'}
+                  ? 'حفظ التعديلات'
+                  : catParentId
+                  ? 'إضافة القسم الفرعي'
+                  : 'إضافة القسم الرئيسي'}
               </button>
               {editingCategory && (
                 <button
                   type="button"
-                  onClick={() => {
-                    setEditingCategory(null);
-                    setCatName('');
-                    setCatDesc('');
-                    setCatImage('');
-                  }}
-                  className="px-3 py-2 bg-gray-200 text-gray-700 font-bold rounded-xl cursor-pointer"
+                  onClick={() => resetCategoryForm()}
+                  className="px-4 py-2.5 bg-gray-200 text-gray-700 font-bold rounded-xl cursor-pointer"
                 >
                   إلغاء
                 </button>
@@ -3037,69 +3336,251 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </div>
           </form>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-            {categories.map((c) => {
-              const catProdCount = products.filter((p) => p.categoryId === c.id).length;
-              return (
-                <div
-                  key={c.id}
-                  className="p-3.5 bg-white rounded-2xl border border-gray-200 flex items-center justify-between gap-3 shadow-xs"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <SmartImage
-                      src={c.image}
-                      alt={c.name}
-                      className="w-12 h-12 rounded-xl object-cover bg-gray-100 shrink-0"
-                    />
-                    <div className="truncate">
-                      <h4 className="font-bold text-xs text-gray-900 truncate">{c.name}</h4>
-                      <span className="text-[10px] text-gray-400 block">
-                        {catProdCount} منتج •{' '}
-                        <span className={c.active ? 'text-emerald-600' : 'text-rose-600'}>
-                          {c.active ? 'مفعل' : 'مخفي'}
-                        </span>
-                      </span>
+          {/* Hierarchical Main Categories + Subcategories List */}
+          <div className="space-y-4">
+            <h3 className="font-black text-sm text-gray-900">
+              الأقسام الرئيسية وأقسامها الفرعية ({getMainCategories(categories, { includeInactive: true, includeLegacy: false }).length})
+            </h3>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {getMainCategories(categories, { includeInactive: true, includeLegacy: false }).map((c) => {
+                const catProdCount = getCategoryProducts(c, products, categories).length;
+                const subs = getSubcategories(c.id, categories, true);
+                return (
+                  <div
+                    key={c.id}
+                    className={`p-4 rounded-2xl border space-y-3 shadow-xs transition-all ${
+                      c.active
+                        ? 'bg-white border-gray-200'
+                        : 'bg-gray-50/80 border-gray-200 opacity-80'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <SmartImage
+                          src={c.image}
+                          alt={c.name}
+                          className="w-14 h-14 rounded-2xl object-cover bg-gray-100 shrink-0 border border-gray-200"
+                        />
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex items-center gap-1.5">
+                            <span className="w-6 h-6 rounded-lg bg-rose-50 text-rose-800 flex items-center justify-center shrink-0">
+                              <CategoryIcon name={c.icon} className="w-3.5 h-3.5" />
+                            </span>
+                            <h4 className="font-black text-sm text-gray-900 truncate">{c.name}</h4>
+                          </div>
+                          <div className="text-[11px] text-gray-500 flex flex-wrap items-center gap-1.5">
+                            <span>ترتيب #{c.order || 0}</span>
+                            <span>·</span>
+                            <span className="font-bold text-gray-700">{catProdCount} منتج</span>
+                            <span>·</span>
+                            <span className={c.active ? 'text-emerald-700 font-bold' : 'text-rose-700 font-bold'}>
+                              {c.active ? 'مفعّل' : 'مخفي'}
+                            </span>
+                          </div>
+                          {c.active && catProdCount === 0 && (
+                            <span className="text-[10px] text-amber-700 font-semibold block">
+                              مخفي تلقائياً في واجهة العميل لعدم وجود منتجات به
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1 shrink-0 flex-wrap justify-end">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingCategory(null);
+                            setCatParentId(c.id);
+                            setCatName('');
+                            setCatDesc('');
+                            setCatImage(c.image || '');
+                            setCatIcon(c.icon || 'Grid');
+                            setCatOrder((c.order || 1) * 100 + subs.length + 1);
+                            setCatActive(true);
+                            categoryFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                          }}
+                          className="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-800 text-[10px] font-bold cursor-pointer"
+                          title="إضافة قسم فرعي داخل هذا القسم"
+                        >
+                          + فرعي
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await updateDoc(doc(db, 'categories', c.id), { active: !c.active });
+                              fetchAllAdminData();
+                              onRefreshData();
+                            } catch (err) {
+                              logFirestoreError(err, OperationType.UPDATE, `categories/${c.id}`);
+                              showToast(getFriendlyFirestoreErrorMessage(err, isFirebaseAdminLinked));
+                            }
+                          }}
+                          className="px-2 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-[10px] font-bold cursor-pointer"
+                        >
+                          {c.active ? 'إخفاء' : 'إظهار'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingCategory(c);
+                            setCatName(c.name);
+                            setCatDesc(c.description || '');
+                            setCatImage(c.image || '');
+                            setCatOrder(c.order || 1);
+                            setCatIcon(c.icon || 'Grid');
+                            setCatParentId(c.parentId || '');
+                            setCatActive(c.active);
+                            categoryFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                          }}
+                          className="p-1.5 text-gray-600 hover:text-rose-800 hover:bg-gray-100 rounded-lg cursor-pointer"
+                        >
+                          <Edit2 className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCategory(c)}
+                          className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
+
+                    {/* Nested Subcategories */}
+                    {subs.length > 0 && (
+                      <div className="pt-2.5 border-t border-gray-100 space-y-1.5">
+                        <span className="text-[10px] font-bold text-gray-400 block">
+                          الأقسام الفرعية ({subs.length}):
+                        </span>
+                        <div className="space-y-1.5">
+                          {subs.map((sub) => {
+                            const subCount = getCategoryProducts(sub, products, categories).length;
+                            return (
+                              <div
+                                key={sub.id}
+                                className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-gray-50 border border-gray-200/70 text-xs"
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <CategoryIcon name={sub.icon} className="w-3.5 h-3.5 text-rose-700 shrink-0" />
+                                  <span className="font-bold text-gray-800 truncate">{sub.name}</span>
+                                  <span className="text-[10px] text-gray-400 shrink-0">
+                                    ({subCount} منتج)
+                                  </span>
+                                  {!sub.active && (
+                                    <span className="text-[10px] text-rose-700 font-bold shrink-0">
+                                      مخفي
+                                    </span>
+                                  )}
+                                </div>
+
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      try {
+                                        await updateDoc(doc(db, 'categories', sub.id), {
+                                          active: !sub.active,
+                                        });
+                                        fetchAllAdminData();
+                                        onRefreshData();
+                                      } catch (err) {
+                                        logFirestoreError(err, OperationType.UPDATE, `categories/${sub.id}`);
+                                        showToast(getFriendlyFirestoreErrorMessage(err, isFirebaseAdminLinked));
+                                      }
+                                    }}
+                                    className="px-2 py-0.5 rounded bg-white border border-gray-200 hover:bg-gray-100 text-[10px] font-bold cursor-pointer"
+                                  >
+                                    {sub.active ? 'إخفاء' : 'إظهار'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingCategory(sub);
+                                      setCatName(sub.name);
+                                      setCatDesc(sub.description || '');
+                                      setCatImage(sub.image || '');
+                                      setCatOrder(sub.order || 1);
+                                      setCatIcon(sub.icon || 'Grid');
+                                      setCatParentId(sub.parentId || '');
+                                      setCatActive(sub.active);
+                                      categoryFormRef.current?.scrollIntoView({
+                                        behavior: 'smooth',
+                                        block: 'center',
+                                      });
+                                    }}
+                                    className="p-1 text-gray-600 hover:text-rose-800 rounded cursor-pointer"
+                                  >
+                                    <Edit2 className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteCategory(sub)}
+                                    className="p-1 text-rose-600 hover:bg-rose-50 rounded cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
                   </div>
-                  <div className="flex items-center gap-1 shrink-0">
-                    <button
-                      onClick={async () => {
-                        try {
-                          await updateDoc(doc(db, 'categories', c.id), { active: !c.active });
-                          fetchAllAdminData();
-                          onRefreshData();
-                        } catch (err) {
-                          logFirestoreError(err, OperationType.UPDATE, `categories/${c.id}`);
-                          showToast(getFriendlyFirestoreErrorMessage(err, isFirebaseAdminLinked));
-                        }
-                      }}
-                      className="px-2 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-[10px] font-bold cursor-pointer"
-                    >
-                      {c.active ? 'إخفاء' : 'إظهار'}
-                    </button>
-                    <button
-                      onClick={() => {
-                        setEditingCategory(c);
-                        setCatName(c.name);
-                        setCatDesc(c.description || '');
-                        setCatImage(c.image || '');
-                        setCatOrder(c.order || 1);
-                        categoryFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                      }}
-                      className="p-1.5 text-gray-600 hover:text-rose-800 hover:bg-gray-100 rounded-lg cursor-pointer"
-                    >
-                      <Edit2 className="w-4 h-4" />
-                    </button>
-                    <button
-                      onClick={() => handleDeleteCategory(c)}
-                      className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
+                );
+              })}
+            </div>
+
+            {/* Legacy stored categories (if any pre-existing ones remain in DB) */}
+            {categories.some((c) => isLegacySeedCategory(c, categories)) && (
+              <div className="pt-4 border-t border-gray-200 space-y-2">
+                <h4 className="text-xs font-bold text-gray-500">
+                  تصنيفات سابقة محفوظة في قاعدة البيانات (تعمل منتجاتها تلقائياً مع الأقسام الرئيسية):
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+                  {categories
+                    .filter((c) => isLegacySeedCategory(c, categories))
+                    .map((c) => (
+                      <div
+                        key={c.id}
+                        className="p-3 rounded-xl bg-gray-50 border border-gray-200 flex items-center justify-between gap-2 text-xs"
+                      >
+                        <span className="font-bold text-gray-700 truncate">{c.name}</span>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingCategory(c);
+                              setCatName(c.name);
+                              setCatDesc(c.description || '');
+                              setCatImage(c.image || '');
+                              setCatOrder(c.order || 1);
+                              setCatIcon(c.icon || 'Grid');
+                              setCatParentId(c.parentId || '');
+                              setCatActive(c.active);
+                              categoryFormRef.current?.scrollIntoView({
+                                behavior: 'smooth',
+                                block: 'center',
+                              });
+                            }}
+                            className="p-1 text-gray-600 hover:text-rose-800 cursor-pointer"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteCategory(c)}
+                            className="p-1 text-rose-600 hover:bg-rose-50 rounded cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
                 </div>
-              );
-            })}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -3333,11 +3814,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   className="px-3 py-2 border border-gray-300 rounded-xl bg-white font-bold"
                 >
                   <option value="">كافة المنتجات</option>
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
+                  {getMainCategories(categories, { includeInactive: true, includeLegacy: false }).map(
+                    (mainCat) => {
+                      const subs = getSubcategories(mainCat.id, categories, true);
+                      return (
+                        <React.Fragment key={mainCat.id}>
+                          <option value={mainCat.id}>{mainCat.name}</option>
+                          {subs.map((sub) => (
+                            <option key={sub.id} value={sub.id}>
+                              ↳ {sub.name}
+                            </option>
+                          ))}
+                        </React.Fragment>
+                      );
+                    }
+                  )}
                 </select>
               )}
 

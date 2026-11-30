@@ -34,14 +34,18 @@ import catKidsImg from '../assets/images/cat_kids_collection_1796002561769.jpg';
 import catYouthImg from '../assets/images/cat_youth_streetwear_1796002561207.jpg';
 import catHomeImg from '../assets/images/cat_home_living_1796002563243.jpg';
 import catElectronicsImg from '../assets/images/cat_electronics_tech_1796002562519.jpg';
+import catGirlsImg from '../assets/images/cat_girls_fashion_1796003885466.jpg';
+import catBeautyImg from '../assets/images/cat_beauty_care_1796003886013.jpg';
 
 export const CATEGORY_DEFAULT_IMAGES = {
   men: catMenImg,
   women: catWomenImg,
   kids: catKidsImg,
+  girls: catGirlsImg,
   youth: catYouthImg,
   home: catHomeImg,
   electronics: catElectronicsImg,
+  beauty: catBeautyImg,
   deals: 'svg:deals',
   misc: 'svg:misc',
 } as const;
@@ -252,7 +256,7 @@ export const MAIN_CATEGORIES_BLUEPRINT: Category[] = [
     name: 'العناية والجمال والعطور',
     slug: 'women-beauty',
     description: 'منتجات عناية بالبشرة والشعر وعطور أصلية',
-    image: catWomenImg,
+    image: catBeautyImg,
     icon: 'Sparkles',
     order: 203,
     active: true,
@@ -278,6 +282,17 @@ export const MAIN_CATEGORIES_BLUEPRINT: Category[] = [
     image: catKidsImg,
     icon: 'Gamepad2',
     order: 302,
+    active: true,
+  },
+  {
+    id: 'sub-kids-girls',
+    parentId: 'main-kids',
+    name: 'قسم البنات',
+    slug: 'girls',
+    description: 'فساتين وإكسسوارات وأحذية أنيقة ومريحة للبنات',
+    image: catGirlsImg,
+    icon: 'Heart',
+    order: 303,
     active: true,
   },
 
@@ -512,6 +527,25 @@ export function doesProductBelongToCategory(
     if (category.id === 'sub-deals-daily' && (product.discountPercentage || 0) >= 25) {
       return true;
     }
+    if (
+      category.id === 'sub-kids-girls' &&
+      (product.mainCategoryId === 'main-kids' || product.categoryId === 'main-kids') &&
+      /بنات|بناتي|فستان/.test(
+        `${product.name} ${product.description || ''} ${product.subcategoryName || ''}`
+      )
+    ) {
+      return true;
+    }
+    if (
+      category.id === 'sub-women-beauty' &&
+      product.mainCategoryId !== 'main-men' &&
+      product.categoryId !== 'main-men' &&
+      /جمال|عناية|بشرة|عطر|عطور|مكياج|كريم|سيروم/.test(
+        `${product.name} ${product.subcategoryName || ''}`
+      )
+    ) {
+      return true;
+    }
     return false;
   }
 
@@ -589,14 +623,208 @@ export function getVisibleMainCategoriesWithCounts(
 }
 
 /**
- * Non-destructively merges MAIN_CATEGORIES_BLUEPRINT into client category state
- * if Firestore does not yet have any `main-*` categories.
+ * Non-destructively merges missing blueprint categories (or missing quick-bar blueprint entries like sub-kids-girls)
+ * into client category state without overwriting existing Firestore documents.
  */
 export function mergeMainCategoriesIntoList(existing: Category[]): Category[] {
   const existingIds = new Set(existing.map((c) => c.id));
   const missing = MAIN_CATEGORIES_BLUEPRINT.filter((bp) => !existingIds.has(bp.id));
   if (missing.length === 0) return existing;
   return [...existing, ...missing].sort((a, b) => (a.order || 0) - (b.order || 0));
+}
+
+export function mergeMissingQuickCategories(existing: Category[]): Category[] {
+  const hasMain = existing.some((c) => !c.parentId && c.id.startsWith('main-'));
+  if (!hasMain) {
+    return mergeMainCategoriesIntoList(existing);
+  }
+  const hasGirls = existing.some(
+    (c) => c.id === 'sub-kids-girls' || c.slug === 'girls' || c.name.includes('بنات')
+  );
+  if (!hasGirls) {
+    const girlsBp = MAIN_CATEGORIES_BLUEPRINT.find((bp) => bp.id === 'sub-kids-girls');
+    if (girlsBp) {
+      return [...existing, girlsBp].sort((a, b) => (a.order || 0) - (b.order || 0));
+    }
+  }
+  return existing;
+}
+
+export interface QuickCategoryItem {
+  key: string;
+  label: string;
+  category: Category;
+  isSvgIconCard: boolean;
+}
+
+const QUICK_CATEGORY_SLOTS: {
+  key: string;
+  label: string;
+  defaultNames: string[];
+  matchIds: string[];
+  matchSlugs: string[];
+  nameRegex: RegExp;
+  fallbackIcon: string;
+  isSvgIconCard?: boolean;
+}[] = [
+  {
+    key: 'men',
+    label: 'الرجال',
+    defaultNames: ['قسم الرجال', 'الرجال'],
+    matchIds: ['main-men'],
+    matchSlugs: ['men'],
+    nameRegex: /الرجال|رجال/,
+    fallbackIcon: 'Shirt',
+  },
+  {
+    key: 'women',
+    label: 'النساء',
+    defaultNames: ['قسم النساء', 'النساء'],
+    matchIds: ['main-women'],
+    matchSlugs: ['women'],
+    nameRegex: /النساء|نساء/,
+    fallbackIcon: 'ShoppingBag',
+  },
+  {
+    key: 'kids',
+    label: 'الأطفال',
+    defaultNames: ['قسم الأطفال', 'الأطفال'],
+    matchIds: ['main-kids'],
+    matchSlugs: ['kids'],
+    nameRegex: /الأطفال|أطفال/,
+    fallbackIcon: 'Baby',
+  },
+  {
+    key: 'girls',
+    label: 'البنات',
+    defaultNames: ['قسم البنات', 'البنات'],
+    matchIds: ['sub-kids-girls'],
+    matchSlugs: ['girls'],
+    nameRegex: /البنات|بنات/,
+    fallbackIcon: 'Heart',
+  },
+  {
+    key: 'youth',
+    label: 'الشباب',
+    defaultNames: ['قسم الشباب', 'الشباب'],
+    matchIds: ['main-youth'],
+    matchSlugs: ['youth'],
+    nameRegex: /الشباب|شباب/,
+    fallbackIcon: 'Zap',
+  },
+  {
+    key: 'home',
+    label: 'المنزل',
+    defaultNames: ['قسم المنزل', 'المنزل'],
+    matchIds: ['main-home'],
+    matchSlugs: ['home'],
+    nameRegex: /المنزل|منزل|البيت/,
+    fallbackIcon: 'Home',
+  },
+  {
+    key: 'electronics',
+    label: 'الإلكترونيات',
+    defaultNames: ['قسم الإلكترونيات', 'الإلكترونيات'],
+    matchIds: ['main-electronics'],
+    matchSlugs: ['electronics'],
+    nameRegex: /الإلكترونيات|إلكترونيات|هواتف/,
+    fallbackIcon: 'Smartphone',
+  },
+  {
+    key: 'deals',
+    label: 'العروض',
+    defaultNames: ['قسم العروض والتخفيضات', 'العروض'],
+    matchIds: ['main-deals'],
+    matchSlugs: ['deals'],
+    nameRegex: /العروض|التخفيضات|خصومات/,
+    fallbackIcon: 'Percent',
+    isSvgIconCard: true,
+  },
+  {
+    key: 'beauty',
+    label: 'الجمال والعناية',
+    defaultNames: ['العناية والجمال والعطور', 'الجمال والعناية'],
+    matchIds: ['sub-women-beauty'],
+    matchSlugs: ['women-beauty', 'beauty'],
+    nameRegex: /الجمال|العناية/,
+    fallbackIcon: 'Sparkles',
+  },
+  {
+    key: 'other',
+    label: 'الأقسام الأخرى',
+    defaultNames: ['قسم المنتجات المتنوعة', 'الأقسام الأخرى', 'منتجات متنوعة'],
+    matchIds: ['main-misc'],
+    matchSlugs: ['misc', 'other'],
+    nameRegex: /المتنوعة|الأخرى/,
+    fallbackIcon: 'Layers',
+    isSvgIconCard: true,
+  },
+];
+
+export function getQuickBarCategories(allCategories: Category[]): QuickCategoryItem[] {
+  const matchedIds = new Set<string>();
+  const items: QuickCategoryItem[] = [];
+
+  for (const slot of QUICK_CATEGORY_SLOTS) {
+    const dbCat =
+      allCategories.find((c) => slot.matchIds.includes(c.id)) ||
+      allCategories.find((c) => c.slug && slot.matchSlugs.includes(c.slug)) ||
+      allCategories.find((c) => !isLegacySeedCategory(c, allCategories) && slot.nameRegex.test(c.name));
+
+    if (dbCat) {
+      matchedIds.add(dbCat.id);
+      if (!dbCat.active) {
+        continue;
+      }
+      const isDefaultName = slot.defaultNames.some(
+        (n) => n.trim().toLowerCase() === dbCat.name.trim().toLowerCase()
+      );
+      const isSvg = Boolean(slot.isSvgIconCard && (!dbCat.image || dbCat.image.startsWith('svg:')));
+      items.push({
+        key: slot.key,
+        label: isDefaultName ? slot.label : dbCat.name,
+        category: {
+          ...dbCat,
+          icon: dbCat.icon || slot.fallbackIcon,
+        },
+        isSvgIconCard: isSvg,
+      });
+    } else {
+      const bp = MAIN_CATEGORIES_BLUEPRINT.find((b) => slot.matchIds.includes(b.id));
+      if (bp) {
+        matchedIds.add(bp.id);
+        items.push({
+          key: slot.key,
+          label: slot.label,
+          category: bp,
+          isSvgIconCard: Boolean(slot.isSvgIconCard && bp.image.startsWith('svg:')),
+        });
+      }
+    }
+  }
+
+  // Append any additional custom active main categories created by admin in Firestore
+  const extraMainCats = getMainCategories(allCategories, {
+    includeInactive: false,
+    includeLegacy: false,
+  }).filter((c) => !matchedIds.has(c.id));
+
+  if (extraMainCats.length > 0) {
+    const otherIdx = items.findIndex((i) => i.key === 'other');
+    const extraItems: QuickCategoryItem[] = extraMainCats.map((c) => ({
+      key: `custom-${c.id}`,
+      label: c.name,
+      category: c,
+      isSvgIconCard: !c.image || c.image.startsWith('svg:'),
+    }));
+    if (otherIdx >= 0) {
+      items.splice(otherIdx, 0, ...extraItems);
+    } else {
+      items.push(...extraItems);
+    }
+  }
+
+  return items;
 }
 
 /**

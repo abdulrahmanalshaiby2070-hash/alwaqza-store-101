@@ -464,15 +464,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       catSnap.forEach((d) => catList.push({ id: d.id, ...d.data() } as Category));
 
       // Non-destructively provision missing main/subcategories once when authorized Admin loads
+      const needsGirlsSync =
+        !catList.some((c) => c.id === 'sub-kids-girls' || c.slug === 'girls') &&
+        !localStorage.getItem('alwaqza_girls_cat_synced_v1');
       if (
         !hasAutoSyncedCategoriesRef.current &&
         (isFirebaseAdminLinked || isStaff) &&
         hasPermission('manage_categories') &&
-        !catList.some((c) => c.id.startsWith('main-'))
+        (!catList.some((c) => c.id.startsWith('main-')) || needsGirlsSync)
       ) {
         hasAutoSyncedCategoriesRef.current = true;
         try {
           const syncRes = await syncMissingMainCategoriesToFirestore();
+          localStorage.setItem('alwaqza_girls_cat_synced_v1', '1');
           if (syncRes.addedCount > 0) {
             const refreshedCatSnap = await getDocs(collection(db, 'categories'));
             catList = [];

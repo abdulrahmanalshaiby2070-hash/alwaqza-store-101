@@ -1,7 +1,7 @@
 import { collection, getDocs, doc, writeBatch } from 'firebase/firestore';
 import { db, auth, ADMIN_EMAIL, logFirestoreError, getFriendlyFirestoreErrorMessage, OperationType } from './firebase';
 import { Category, Product, Banner, StoreSettings, DeliveryZone, Coupon } from '../types';
-import { MAIN_CATEGORIES_BLUEPRINT } from './categoryHelpers';
+import { CATEGORY_DEFAULT_IMAGES, MAIN_CATEGORIES_BLUEPRINT } from './categoryHelpers';
 
 export const INITIAL_CATEGORIES: Category[] = MAIN_CATEGORIES_BLUEPRINT;
 
@@ -490,6 +490,37 @@ export const INITIAL_PRODUCTS: Omit<Product, 'id'>[] = [
     ],
     rating: 4.8,
     reviewsCount: 39,
+    createdAt: new Date().toISOString(),
+  },
+  {
+    name: 'فستان بناتي قطني أنيق للعيد والمناسبات مع حقيبة قش صغيرة',
+    description: 'تصميم بناتي راقٍ وناعم من الكتان والقطن الطبيعي المريح مع حقيبة صغيرة متناسقة، مناسب للطلعات والمناسبات.',
+    price: 27,
+    originalPrice: 36,
+    costPrice: 16,
+    discountPercentage: 25,
+    categoryId: 'main-kids',
+    categoryName: 'قسم الأطفال',
+    mainCategoryId: 'main-kids',
+    subcategoryId: 'sub-kids-girls',
+    subcategoryName: 'قسم البنات',
+    brand: 'LittlePrincess',
+    sku: 'WQZ-GRL-015',
+    images: [CATEGORY_DEFAULT_IMAGES.girls],
+    featured: true,
+    bestSeller: false,
+    latest: true,
+    inStock: true,
+    stockCount: 22,
+    salesCount: 18,
+    colors: ['وردي هادئ', 'أبيض عاجي'],
+    sizes: ['4 سنوات', '6 سنوات', '8 سنوات', '10 سنوات'],
+    specifications: [
+      { label: 'الخامة', value: 'قطن وكتان طبيعي لطيف على البشرة' },
+      { label: 'المرفقات', value: 'فستان + حقيبة قش صغيرة متناسقة' },
+    ],
+    rating: 4.9,
+    reviewsCount: 24,
     createdAt: new Date().toISOString(),
   },
 ];

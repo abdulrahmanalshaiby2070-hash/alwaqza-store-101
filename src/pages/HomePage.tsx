@@ -25,6 +25,7 @@ import { SmartImage } from '../components/common/SmartImage';
 import {
   CategoryIcon,
   doesProductBelongToCategory,
+  getQuickBarCategories,
   getVisibleMainCategoriesWithCounts,
 } from '../lib/categoryHelpers';
 
@@ -156,6 +157,11 @@ export const HomePage: React.FC<HomePageProps> = ({
   const visibleMainCategories = useMemo(
     () => getVisibleMainCategoriesWithCounts(categories, products),
     [categories, products]
+  );
+
+  const quickCategories = useMemo(
+    () => getQuickBarCategories(categories),
+    [categories]
   );
 
   const showcaseProducts = useMemo(() => {
@@ -479,25 +485,62 @@ export const HomePage: React.FC<HomePageProps> = ({
         </div>
       </section>
 
-      {/* 3. Main Categories Navigation Showcase */}
+      {/* Quick Categories Horizontal Strip */}
+      {quickCategories.length > 0 && (
+        <section aria-label="الأقسام السريعة" className="-mt-2">
+          <div className="bg-white/95 dark:bg-zinc-900/95 border border-rose-100/90 dark:border-zinc-800 rounded-2xl px-2.5 py-3 shadow-xs">
+            <div className="flex items-start gap-2.5 sm:gap-3.5 overflow-x-auto no-scrollbar touch-pan-x snap-x snap-mandatory pb-0.5">
+              {quickCategories.map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => onSelectCategory(item.category.id)}
+                  className="group shrink-0 snap-start w-[66px] sm:w-[74px] flex flex-col items-center gap-1.5 cursor-pointer select-none transition-transform duration-150 ease-out hover:-translate-y-0.5 active:scale-[0.93] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-rose-800 rounded-xl"
+                >
+                  <div
+                    className={`w-[54px] h-[54px] sm:w-[62px] sm:h-[62px] rounded-2xl overflow-hidden flex items-center justify-center transition-all duration-150 border ${
+                      item.isSvgIconCard
+                        ? 'bg-gradient-to-br from-rose-50 via-stone-50 to-amber-50/70 dark:from-rose-950/50 dark:via-zinc-800 dark:to-zinc-900 border-rose-200/80 dark:border-rose-900/50 text-rose-800 dark:text-rose-300'
+                        : 'bg-stone-50 dark:bg-zinc-800 border-rose-100/90 dark:border-zinc-700'
+                    } group-hover:border-rose-400 group-hover:shadow-sm group-active:border-rose-800 group-active:ring-2 group-active:ring-rose-800/20`}
+                  >
+                    {item.isSvgIconCard ? (
+                      <CategoryIcon
+                        name={item.category.icon}
+                        className="w-6 h-6 sm:w-7 sm:h-7 text-rose-800 dark:text-rose-300 transition-transform duration-150 group-hover:scale-110"
+                      />
+                    ) : (
+                      <SmartImage
+                        src={item.category.image}
+                        alt={item.label}
+                        className="w-full h-full object-cover object-center transition-transform duration-200 group-hover:scale-105"
+                      />
+                    )}
+                  </div>
+                  <span className="w-full text-center text-[11px] sm:text-xs font-bold text-gray-800 dark:text-zinc-200 group-hover:text-rose-800 dark:group-hover:text-rose-300 leading-snug line-clamp-2 transition-colors duration-150">
+                    {item.label}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* 3. Categories Navigation Showcase */}
       {visibleMainCategories.length > 0 && (
         <section className="space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <div className="w-2.5 h-7 bg-rose-800 rounded-full" />
-              <div>
-                <h3 className="text-lg sm:text-xl font-black text-gray-900">الأقسام الرئيسية</h3>
-                <p className="text-[11px] sm:text-xs text-gray-500">
-                  تصفح أقسام المتجر الرئيسية واختر ما يناسب احتياجك
-                </p>
-              </div>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <div className="w-2.5 h-6 bg-rose-800 rounded-full" />
+              <h3 className="text-lg sm:text-xl font-black text-gray-900">الأقسام الرئيسية</h3>
             </div>
-            <div className="flex items-center gap-3 shrink-0">
+            <div className="flex items-center gap-3">
               {onRefreshData && (
                 <button
                   type="button"
                   onClick={triggerRefresh}
-                  className="text-xs font-bold text-gray-500 hover:text-rose-800 flex items-center gap-1 cursor-pointer min-h-[44px] px-2"
+                  className="text-xs font-bold text-gray-500 hover:text-rose-800 flex items-center gap-1 cursor-pointer"
                   title="تحديث البيانات"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
@@ -507,7 +550,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               <button
                 type="button"
                 onClick={() => setCurrentTab('categories')}
-                className="text-xs font-bold text-rose-800 hover:text-rose-950 flex items-center gap-1 cursor-pointer min-h-[44px] px-1"
+                className="text-xs font-bold text-rose-800 hover:text-rose-950 flex items-center gap-1 cursor-pointer"
               >
                 <span>عرض جميع الأقسام</span>
                 <ChevronLeft className="w-4 h-4" />
@@ -515,42 +558,25 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
-            {visibleMainCategories.map(({ category: cat, productsCount, subcategories }) => (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+            {visibleMainCategories.slice(0, 10).map(({ category: cat }) => (
               <button
                 type="button"
                 key={cat.id}
                 onClick={() => onSelectCategory(cat.id)}
-                className="w-full group bg-white rounded-2xl sm:rounded-3xl overflow-hidden border border-gray-200/80 hover:border-rose-400 shadow-xs hover:shadow-xl transition-all duration-300 cursor-pointer flex flex-col text-right active:scale-[0.98]"
+                className="w-full group bg-white rounded-2xl p-3 border border-gray-200/80 hover:border-rose-400 shadow-xs hover:shadow-lg transition-all cursor-pointer flex flex-col items-center text-center active:scale-95"
               >
-                <div className="relative aspect-4/3 w-full overflow-hidden bg-gray-100">
+                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden bg-gray-100 mb-2.5 group-hover:scale-105 transition-transform duration-300">
                   <SmartImage
                     src={cat.image}
                     alt={cat.name}
-                    className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
+                    className="w-full h-full object-cover object-center"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-gray-950/75 via-gray-950/15 to-transparent" />
-                  <div className="absolute top-2.5 right-2.5 w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/95 text-rose-800 shadow-md flex items-center justify-center group-hover:bg-rose-800 group-hover:text-white transition-colors">
-                    <CategoryIcon name={cat.icon} className="w-4 h-4 sm:w-5 sm:h-5" />
-                  </div>
-                  <div className="absolute bottom-2.5 right-3 left-3 flex items-center justify-between text-white">
-                    <span className="text-[11px] font-bold drop-shadow-xs">
-                      {productsCount} منتج
-                    </span>
-                    <ChevronLeft className="w-4 h-4 opacity-80 group-hover:-translate-x-1 transition-transform" />
-                  </div>
                 </div>
-
-                <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between gap-1.5">
-                  <h4 className="text-xs sm:text-sm font-black text-gray-900 group-hover:text-rose-800 transition-colors line-clamp-1">
-                    {cat.name}
-                  </h4>
-                  <p className="text-[11px] text-gray-500 line-clamp-1">
-                    {subcategories.length > 0
-                      ? `${subcategories.length} أقسام فرعية · تسوق الآن`
-                      : cat.description || 'تصفح المنتجات المتوفرة'}
-                  </p>
-                </div>
+                <h4 className="text-xs font-bold text-gray-800 group-hover:text-rose-800 transition-colors line-clamp-1">
+                  {cat.name}
+                </h4>
+                <span className="text-[10px] text-gray-400 mt-0.5">تصفح المنتجات</span>
               </button>
             ))}
           </div>

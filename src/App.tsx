@@ -26,7 +26,7 @@ import {
   INITIAL_SETTINGS,
   INITIAL_DELIVERY_ZONES,
 } from './lib/seedData';
-import { mergeMainCategoriesIntoList } from './lib/categoryHelpers';
+import { mergeMissingQuickCategories } from './lib/categoryHelpers';
 
 // Common Components
 import { Navbar } from './components/common/Navbar';
@@ -489,8 +489,7 @@ function StoreContent() {
             const list: Category[] = [];
             snapshot.forEach((d) => list.push({ id: d.id, ...d.data() } as Category));
             list.sort((a, b) => (a.order || 0) - (b.order || 0));
-            const hasMain = list.some((c) => !c.parentId && c.id.startsWith('main-'));
-            setCategories(hasMain ? list : mergeMainCategoriesIntoList(list));
+            setCategories(mergeMissingQuickCategories(list));
           } else {
             setCategories(getFallbackCategories());
           }

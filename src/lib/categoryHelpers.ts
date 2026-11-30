@@ -836,13 +836,13 @@ export async function syncMissingMainCategoriesToFirestore(): Promise<{
   alreadyComplete: boolean;
 }> {
   const snap = await getDocs(collection(db, 'categories'));
-  const existingIds = new Set<string>();
-  snap.forEach((d) => existingIds.add(d.id));
+  const existingDocs = new Map<string, any>();
+  snap.forEach((d) => existingDocs.set(d.id, d.data()));
 
-  let addedCount = 0;
+  let updatedCount = 0;
   for (const cat of MAIN_CATEGORIES_BLUEPRINT) {
-    if (existingIds.has(cat.id)) continue;
     const { id, ...raw } = cat;
+    const existingData = existingDocs.get(id);
     const payload: Record<string, any> = {
       name: raw.name,
       description: raw.description || '',
@@ -854,12 +854,75 @@ export async function syncMissingMainCategoriesToFirestore(): Promise<{
     if (raw.parentId) payload.parentId = raw.parentId;
     if (raw.slug) payload.slug = raw.slug;
 
-    await setDoc(doc(db, 'categories', id), payload);
-    addedCount++;
+    if (!existingData) {
+      await setDoc(doc(db, 'categories', id), payload);
+      updatedCount++;
+    } else if (!existingData.image || !existingData.image.trim() || !existingData.icon || !existingData.icon.trim()) {
+      await setDoc(
+        doc(db, 'categories', id),
+        {
+          ...existingData,
+          image: existingData.image && existingData.image.trim() ? existingData.image : payload.image,
+          icon: existingData.icon && existingData.icon.trim() ? existingData.icon : payload.icon,
+        },
+        { merge: true }
+      );
+      updatedCount++;
+    }
   }
 
   return {
-    addedCount,
-    alreadyComplete: addedCount === 0,
+    addedCount: updatedCount,
+    alreadyComplete: updatedCount === 0,
   };
 }
+
+export function normalizeCategory(cat: Category): Category {
+  const bp = MAIN_CATEGORIES_BLUEPRINT.find(
+    (b) => b.id === cat.id || (cat.slug && b.slug === cat.slug) || b.name.trim() === cat.name.trim()
+  );
+
+  let image = cat.image;
+  if (!image || image.trim() === '') {
+    image = bp?.image || getFallbackImageForCategory(cat);
+  }
+
+  let icon = cat.icon;
+  if (!icon || icon.trim() === '') {
+    icon = bp?.icon || 'Grid';
+  }
+
+  return {
+    ...cat,
+    image,
+    icon,
+  };
+}
+
+function getFallbackImageForCategory(cat: Category): string {
+  const slug = (cat.slug || '').toLowerCase();
+  const name = (cat.name || '').toLowerCase();
+  if (slug.includes('men') || name.includes('رجال')) return catMenImg;
+  if (slug.includes('women') || name.includes('نساء') || name.includes('سيدات')) return catWomenImg;
+  if (slug.includes('kids') || name.includes('أطفال')) return catKidsImg;
+  if (slug.includes('girls') || name.includes('بنات')) return catGirlsImg;
+  if (slug.includes('youth') || name.includes('شباب')) return catYouthImg;
+  if (slug.includes('home') || name.includes('منزل') || name.includes('بيت')) return catHomeImg;
+  if (slug.includes('elec') || slug.includes('tech') || name.includes('إلكترون')) return catElectronicsImg;
+  if (slug.includes('beauty') || name.includes('جمال') || name.includes('عناية')) return catBeautyImg;
+  if (slug.includes('deal') || name.includes('عروض') || name.includes('تخفيض')) return 'svg:deals';
+  if (cat.parentId === 'main-men') return catMenImg;
+  if (cat.parentId === 'main-women') return catWomenImg;
+  if (cat.parentId === 'main-kids') return catKidsImg;
+  if (cat.parentId === 'main-youth') return catYouthImg;
+  if (cat.parentId === 'main-home') return catHomeImg;
+  if (cat.parentId === 'main-electronics') return catElectronicsImg;
+  if (cat.parentId === 'main-deals') return 'svg:deals';
+  return 'svg:misc';
+}
+
+export function normalizeCategoriesList(categories: Category[]): Category[] {
+  const normalized = categories.map((c) => normalizeCategory(c));
+  return mergeMissingQuickCategories(normalized);
+}
+

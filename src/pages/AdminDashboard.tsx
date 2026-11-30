@@ -97,6 +97,7 @@ import {
   getSubcategories,
   isLegacySeedCategory,
   syncMissingMainCategoriesToFirestore,
+  normalizeCategoriesList,
 } from '../lib/categoryHelpers';
 import { SmartImage } from '../components/common/SmartImage';
 import { ImageUploader } from '../components/common/ImageUploader';
@@ -489,7 +490,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       }
 
       catList.sort((a, b) => (a.order || 0) - (b.order || 0));
-      setCategories(catList);
+      setCategories(normalizeCategoriesList(catList));
 
       const bannerList: Banner[] = [];
       bannerSnap.forEach((d) => bannerList.push({ id: d.id, ...d.data() } as Banner));

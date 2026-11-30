@@ -91,6 +91,25 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const desktopSearchRef = useRef<HTMLDivElement | null>(null);
   const mobileSearchRef = useRef<HTMLDivElement | null>(null);
+  const touchStartXRef = useRef<number | null>(null);
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartXRef.current = e.touches[0].clientX;
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (touchStartXRef.current === null) return;
+    const currentX = e.touches[0].clientX;
+    const diff = currentX - touchStartXRef.current;
+    if (diff > 60) {
+      setMobileMenuOpen(false);
+      touchStartXRef.current = null;
+    }
+  };
+
+  const handleTouchEnd = () => {
+    touchStartXRef.current = null;
+  };
 
   useEffect(() => {
     setMobileMenuOpen(false);
@@ -412,6 +431,9 @@ export const Navbar: React.FC<NavbarProps> = ({
         aria-modal="true"
         aria-label="القائمة الجانبية"
         dir="rtl"
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
         className={`fixed top-0 bottom-0 right-0 w-[82vw] max-w-[340px] bg-white shadow-[-16px_0_40px_rgba(0,0,0,0.18)] flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-transform ${
           mobileMenuOpen ? 'translate-x-0' : 'translate-x-full'
         }`}
@@ -867,11 +889,15 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
-              className="md:hidden p-1.5 text-gray-700 hover:bg-gray-100 rounded-xl active:scale-95 transition-transform cursor-pointer"
+              className="md:hidden w-10 h-10 p-2 text-gray-800 hover:text-rose-800 hover:bg-rose-50 rounded-xl active:scale-95 transition-all cursor-pointer flex items-center justify-center border border-gray-200/80 shadow-2xs"
               aria-label="القائمة الجانبية"
               aria-expanded={mobileMenuOpen}
             >
-              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              {mobileMenuOpen ? (
+                <X className="w-5 h-5 stroke-[2.5]" />
+              ) : (
+                <Menu className="w-6 h-6 stroke-[2.2]" />
+              )}
             </button>
           </div>
         </div>

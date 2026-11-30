@@ -19,6 +19,15 @@ import {
   CheckCheck,
   Sparkles,
   Link2,
+  ArrowRight,
+  Lock,
+  Database,
+  UserCheck,
+  Share2,
+  KeyRound,
+  Layers,
+  Eye,
+  Settings,
 } from 'lucide-react';
 import { collection, addDoc } from 'firebase/firestore';
 import {
@@ -83,44 +92,357 @@ export const ExchangePolicyPage: React.FC<StaticPageProps> = ({ storeSettings })
   </div>
 );
 
-export const PrivacyPolicyPage: React.FC<StaticPageProps> = ({ storeSettings }) => (
-  <div className="max-w-4xl mx-auto bg-white rounded-3xl p-6 sm:p-10 border border-gray-200/90 shadow-sm space-y-6 pb-12">
-    <div className="flex items-center gap-3 border-b border-gray-100 pb-4">
-      <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold">
-        <ShieldCheck className="w-5 h-5" />
+export const PrivacyPolicyPage: React.FC<StaticPageProps> = ({ setCurrentTab, storeSettings }) => {
+  const [openSection, setOpenSection] = useState<number | null>(1);
+
+  const toggleSection = (id: number) => {
+    setOpenSection(openSection === id ? null : id);
+  };
+
+  return (
+    <div className="max-w-4xl mx-auto bg-white rounded-3xl p-6 sm:p-10 border border-gray-200/90 shadow-sm space-y-6 pb-12">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-gray-100 pb-4">
+        <div className="flex items-center gap-3">
+          <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold shrink-0 shadow-xs border border-emerald-200">
+            <ShieldCheck className="w-6 h-6" />
+          </div>
+          <div>
+            <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-900 mb-1">
+              متوافق مع سياسات Google Play
+            </span>
+            <h1 className="text-xl sm:text-2xl font-black text-gray-900">
+              الخصوصية والأمان - سياسة بيانات المستخدم
+            </h1>
+            <p className="text-xs text-gray-500">
+              {storeSettings.storeName} («{storeSettings.storeSlogan}») — حماية خصوصية بياناتك أولويتنا القصوى
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setCurrentTab('account')}
+          className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold text-xs rounded-xl flex items-center gap-1.5 cursor-pointer transition-colors"
+        >
+          <ArrowRight className="w-4 h-4" />
+          <span>العودة للحساب</span>
+        </button>
       </div>
-      <div>
-        <h1 className="text-xl sm:text-2xl font-black text-gray-900">
-          سياسة الخصوصية وأمان البيانات
-        </h1>
-        <p className="text-xs text-gray-500">حماية خصوصية عملائنا الكرام أولوية قصوى</p>
+
+      <div className="p-4 bg-emerald-50/70 rounded-2xl border border-emerald-200 text-emerald-950 text-xs sm:text-sm leading-relaxed whitespace-pre-line font-medium">
+        {storeSettings.privacyPolicy ||
+          'نحن في متجر الوقزة نلتزم التزاماً تاماَ بحماية خصوصيتك وبياناتك الشخصية. توضح هذه السياسة بشفافية تامة نوع البيانات التي نجمعها، وأسباب جمعها، وكيفية استخدامها وحمايتها، وحقوقك الكاملة وفقاً لسياسات Google Play ومتطلبات أمان بيانات المستخدمين.'}
+      </div>
+
+      {/* Accordion / Cards for all 11 sections */}
+      <div className="space-y-3.5 pt-2 text-xs sm:text-sm">
+        {/* Section 1 */}
+        <div className="rounded-2xl border border-gray-200 bg-gray-50/50 overflow-hidden">
+          <button
+            type="button"
+            onClick={() => toggleSection(1)}
+            className="w-full p-4 flex items-center justify-between gap-3 text-right font-bold text-gray-900 cursor-pointer hover:bg-gray-100/60 transition-colors"
+          >
+            <div className="flex items-center gap-2.5">
+              <span className="w-7 h-7 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center text-xs font-black shrink-0">1</span>
+              <span>سياسة الخصوصية والتزام متجر الوقزة</span>
+            </div>
+            {openSection === 1 ? <ChevronUp className="w-4 h-4 shrink-0 text-gray-500" /> : <ChevronDown className="w-4 h-4 shrink-0 text-gray-500" />}
+          </button>
+          {openSection === 1 && (
+            <div className="px-5 pb-5 pt-3 text-gray-700 leading-relaxed border-t border-gray-200 bg-white space-y-2">
+              <p>
+                تُبين وثيقة الخصوصية هذه كيفية التعامل مع بيانات زوار وعملاء تطبيق <strong>متجر الوقزة</strong>. نحن نلتزم بمتطلبات سياسة بيانات المستخدمين في Google Play، ونحرص على الشفافية التامة في كل ما يتعلق بمعلوماتك الشخصية.
+              </p>
+              <p>
+                لا يقوم التطبيق بجمع أي معلومات حساسة أو خاصة دون علم وموافقة صريحة من المستخدم، وجميع البيانات مصممة حصراً لتحسين تجربة التسوق وتقديم خدمات الشحنات والطلبات بكفاءة عالية.
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* Section 2 */}
+        <div className="rounded-2xl border border-gray-200 bg-gray-50/50 overflow-hidden">
+          <button
+            type="button"
+            onClick={() => toggleSection(2)}
+            className="w-full p-4 flex items-center justify-between gap-3 text-right font-bold text-gray-900 cursor-pointer hover:bg-gray-100/60 transition-colors"
+          >
+            <div className="flex items-center gap-2.5">
+              <span className="w-7 h-7 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center text-xs font-black shrink-0">2</span>
+              <span>جمع البيانات الشخصية وأنواعها</span>
+            </div>
+            {openSection === 2 ? <ChevronUp className="w-4 h-4 shrink-0 text-gray-500" /> : <ChevronDown className="w-4 h-4 shrink-0 text-gray-500" />}
+          </button>
+          {openSection === 2 && (
+            <div className="px-5 pb-5 pt-3 text-gray-700 leading-relaxed border-t border-gray-200 bg-white space-y-2">
+              <p>نقوم بجمع البيانات التالية حصراً بناءً على إدخالك المباشر أو تفاعلك مع ميزات التطبيق:</p>
+              <ul className="list-disc list-inside space-y-1.5 pr-2">
+                <li><strong>معلومات التواصل الأساسية:</strong> الاسم الكريم، رقم الهاتف، والبريد الإلكتروني المسجل عند إنشاء الحساب.</li>
+                <li><strong>عناوين الشحن والتوصيل:</strong> المحافظة، المدينة، المديرية، الحي، والعنوان التفصيلي وأقرب معلم لتوصيل الطلبات بدقة.</li>
+                <li><strong>سجل الطلبات والروابط:</strong> تفاصيل المنتجات المشتراة، الروابط الخارجية المرسلة عبر خدمة «اخترها… ونحن نوصلها!»، والمقاسات والألوان المطلوبة.</li>
+                <li><strong>بيانات الحساب التفضيلية:</strong> الصورة الشخصية (إن توفرت)، والعناوين المفضلة المحفوظة لتسريع إتمام الطلبات.</li>
+              </ul>
+            </div>
+          )}
+        </div>
+
+        {/* Section 3 */}
+        <div className="rounded-2xl border border-gray-200 bg-gray-50/50 overflow-hidden">
+          <button
+            type="button"
+            onClick={() => toggleSection(3)}
+            className="w-full p-4 flex items-center justify-between gap-3 text-right font-bold text-gray-900 cursor-pointer hover:bg-gray-100/60 transition-colors"
+          >
+            <div className="flex items-center gap-2.5">
+              <span className="w-7 h-7 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center text-xs font-black shrink-0">3</span>
+              <span>كيفية استخدام البيانات وأغراض معالجتها</span>
+            </div>
+            {openSection === 3 ? <ChevronUp className="w-4 h-4 shrink-0 text-gray-500" /> : <ChevronDown className="w-4 h-4 shrink-0 text-gray-500" />}
+          </button>
+          {openSection === 3 && (
+            <div className="px-5 pb-5 pt-3 text-gray-700 leading-relaxed border-t border-gray-200 bg-white space-y-2">
+              <p>نستخدم البيانات التي نجمعها للأغراض التشغيلية التالية فقط:</p>
+              <ul className="list-disc list-inside space-y-1.5 pr-2">
+                <li>إدارة وتأكيد وتوصيل طلبات المنتجات إلى عنوانك المحلي بفعالية.</li>
+                <li>مراجعة وإرسال عروض الأسعار لطلبات توفير المنتجات بالروابط الخارجية.</li>
+                <li>التواصل مع العميل عبر الهاتف أو واتساب لتأكيد تفاصيل الشحنة أو مواعيد التسليم.</li>
+                <li>تقديم الدعم الفني، الإجابة عن الاستفسارات، وتحسين جودة خدمات متجر الوقزة.</li>
+              </ul>
+            </div>
+          )}
+        </div>
+
+        {/* Section 4 */}
+        <div className="rounded-2xl border border-gray-200 bg-gray-50/50 overflow-hidden">
+          <button
+            type="button"
+            onClick={() => toggleSection(4)}
+            className="w-full p-4 flex items-center justify-between gap-3 text-right font-bold text-gray-900 cursor-pointer hover:bg-gray-100/60 transition-colors"
+          >
+            <div className="flex items-center gap-2.5">
+              <span className="w-7 h-7 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center text-xs font-black shrink-0">4</span>
+              <span>تخزين البيانات وحمايتها وتأمينها</span>
+            </div>
+            {openSection === 4 ? <ChevronUp className="w-4 h-4 shrink-0 text-gray-500" /> : <ChevronDown className="w-4 h-4 shrink-0 text-gray-500" />}
+          </button>
+          {openSection === 4 && (
+            <div className="px-5 pb-5 pt-3 text-gray-700 leading-relaxed border-t border-gray-200 bg-white space-y-2">
+              <p>
+                نولي أمان بياناتك أهمية بالغة؛ حيث يتم تخزين كافة البيانات في قواعد بيانات سحابية محصنة ومنصة Firebase المعتمدة عالمياً، مع تشفير البيانات أثناء النقل (SSL/TLS) والتخزين.
+              </p>
+              <p>
+                نطبق قواعد أمان صارمة (Firestore Security Rules) تمنع أي وصول غير مصرح به لبيانات العملاء، وتقتصر صلاحية الاطلاع على بيانات الطلبات على الموظفين المخولين حصراً لإتمام الخدمة.
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* Section 5 */}
+        <div className="rounded-2xl border border-gray-200 bg-gray-50/50 overflow-hidden">
+          <button
+            type="button"
+            onClick={() => toggleSection(5)}
+            className="w-full p-4 flex items-center justify-between gap-3 text-right font-bold text-gray-900 cursor-pointer hover:bg-gray-100/60 transition-colors"
+          >
+            <div className="flex items-center gap-2.5">
+              <span className="w-7 h-7 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center text-xs font-black shrink-0">5</span>
+              <span>مشاركة البيانات مع الأطراف الثالثة</span>
+            </div>
+            {openSection === 5 ? <ChevronUp className="w-4 h-4 shrink-0 text-gray-500" /> : <ChevronDown className="w-4 h-4 shrink-0 text-gray-500" />}
+          </button>
+          {openSection === 5 && (
+            <div className="px-5 pb-5 pt-3 text-gray-700 leading-relaxed border-t border-gray-200 bg-white space-y-2">
+              <p>
+                <strong>لا نقوم إطلاقاً</strong> ببيع أو تأجير بياناتك الشخصية لأي شركات إعلانية أو أطراف ثالثة تجارية.
+              </p>
+              <p>
+                تقتصر مشاركة الحد الأدنى من البيانات (اسم المستلم، رقم الهاتف، وعنوان التوصيل) حصراً على <strong>مناديب وشركات الشحن والتوصيل المعتمدين</strong> لدينا لغرض إيصال الشحنة إلى يدك فقط.
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* Section 6 */}
+        <div className="rounded-2xl border border-gray-200 bg-gray-50/50 overflow-hidden">
+          <button
+            type="button"
+            onClick={() => toggleSection(6)}
+            className="w-full p-4 flex items-center justify-between gap-3 text-right font-bold text-gray-900 cursor-pointer hover:bg-gray-100/60 transition-colors"
+          >
+            <div className="flex items-center gap-2.5">
+              <span className="w-7 h-7 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center text-xs font-black shrink-0">6</span>
+              <span>صلاحيات التطبيق وأسباب استخدامها</span>
+            </div>
+            {openSection === 6 ? <ChevronUp className="w-4 h-4 shrink-0 text-gray-500" /> : <ChevronDown className="w-4 h-4 shrink-0 text-gray-500" />}
+          </button>
+          {openSection === 6 && (
+            <div className="px-5 pb-5 pt-3 text-gray-700 leading-relaxed border-t border-gray-200 bg-white space-y-2">
+              <p>يطلب التطبيق أذونات نظام محدودة ومبررة تقنياً:</p>
+              <ul className="list-disc list-inside space-y-1.5 pr-2">
+                <li><strong>الإنترنت والاتصال بالشبكة:</strong> ضروري للاتصال بقواعد البيانات السحابية، تصفح المنتجات، إرسال الطلبات وعروض الأسعار الفورية.</li>
+                <li><strong>الإشعارات المحلية (Notifications):</strong> تُستخدم فقط لإرسال تنبيهات حالة الطلبات الشحنات وعروض التوفير الخاصة عند منح الإذن من إعدادات جهازك.</li>
+              </ul>
+            </div>
+          )}
+        </div>
+
+        {/* Section 7 */}
+        <div className="rounded-2xl border border-gray-200 bg-gray-50/50 overflow-hidden">
+          <button
+            type="button"
+            onClick={() => toggleSection(7)}
+            className="w-full p-4 flex items-center justify-between gap-3 text-right font-bold text-gray-900 cursor-pointer hover:bg-gray-100/60 transition-colors"
+          >
+            <div className="flex items-center gap-2.5">
+              <span className="w-7 h-7 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center text-xs font-black shrink-0">7</span>
+              <span>حماية حساب المستخدم ومعلومات تسجيل الدخول</span>
+            </div>
+            {openSection === 7 ? <ChevronUp className="w-4 h-4 shrink-0 text-gray-500" /> : <ChevronDown className="w-4 h-4 shrink-0 text-gray-500" />}
+          </button>
+          {openSection === 7 && (
+            <div className="px-5 pb-5 pt-3 text-gray-700 leading-relaxed border-t border-gray-200 bg-white space-y-2">
+              <p>
+                يتم إدارة المصادقة وحسابات المستخدمين عبر نظام Firebase Auth الآمن. لا يتم تخزين كلمات المرور بصيغة نصية مطلقاً، بل تُشفّر بمعايير قوية.
+              </p>
+              <p>
+                يوفر التطبيق إمكانية تغيير كلمة المرور مباشرة أو طلب رابط استعادة الحساب عبر البريد الإلكتروني المعتمد.
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* Section 8 */}
+        <div className="rounded-2xl border border-gray-200 bg-gray-50/50 overflow-hidden">
+          <button
+            type="button"
+            onClick={() => toggleSection(8)}
+            className="w-full p-4 flex items-center justify-between gap-3 text-right font-bold text-gray-900 cursor-pointer hover:bg-gray-100/60 transition-colors"
+          >
+            <div className="flex items-center gap-2.5">
+              <span className="w-7 h-7 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center text-xs font-black shrink-0">8</span>
+              <span>حقوق المستخدم المتعلقة ببياناته الشخصية</span>
+            </div>
+            {openSection === 8 ? <ChevronUp className="w-4 h-4 shrink-0 text-gray-500" /> : <ChevronDown className="w-4 h-4 shrink-0 text-gray-500" />}
+          </button>
+          {openSection === 8 && (
+            <div className="px-5 pb-5 pt-3 text-gray-700 leading-relaxed border-t border-gray-200 bg-white space-y-2">
+              <p>يحق لكل مستخدم في أي وقت:</p>
+              <ul className="list-disc list-inside space-y-1.5 pr-2">
+                <li>الاطلاع على بياناته الشخصية المسجلة عبر الدخول إلى صفحة «حسابي».</li>
+                <li>تعديل وتحديث الاسم، رقم الهاتف، وعناوين الشحن بكل سهولة.</li>
+                <li>طلب مساعدة فريق الدعم في مراجعة أو تصحيح أي بيانات مرتبطة بالحساب.</li>
+              </ul>
+            </div>
+          )}
+        </div>
+
+        {/* Section 9 */}
+        <div className="rounded-2xl border border-gray-200 bg-gray-50/50 overflow-hidden">
+          <button
+            type="button"
+            onClick={() => toggleSection(9)}
+            className="w-full p-4 flex items-center justify-between gap-3 text-right font-bold text-gray-900 cursor-pointer hover:bg-gray-100/60 transition-colors"
+          >
+            <div className="flex items-center gap-2.5">
+              <span className="w-7 h-7 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center text-xs font-black shrink-0">9</span>
+              <span>سياسة الاحتفاظ بالبيانات وحذفها</span>
+            </div>
+            {openSection === 9 ? <ChevronUp className="w-4 h-4 shrink-0 text-gray-500" /> : <ChevronDown className="w-4 h-4 shrink-0 text-gray-500" />}
+          </button>
+          {openSection === 9 && (
+            <div className="px-5 pb-5 pt-3 text-gray-700 leading-relaxed border-t border-gray-200 bg-white space-y-2">
+              <p>
+                نحتفظ ببياناتك الشخصية وسجل طلباتك طالما أن حسابك نشط لضمان تقديم خدمات الضمان ومتابعة الطلبات السابقة.
+              </p>
+              <p>
+                في حال تقدم بطلب لحذف الحساب، يتم حذف أو إخفاء كافة البيانات الشخصية المرتبطة بالحساب من خوادم قاعدة البيانات وفقاً للسياسات المعمول بها.
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* Section 10 */}
+        <div className="rounded-2xl border border-gray-200 bg-gray-50/50 overflow-hidden">
+          <button
+            type="button"
+            onClick={() => toggleSection(10)}
+            className="w-full p-4 flex items-center justify-between gap-3 text-right font-bold text-gray-900 cursor-pointer hover:bg-gray-100/60 transition-colors"
+          >
+            <div className="flex items-center gap-2.5">
+              <span className="w-7 h-7 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center text-xs font-black shrink-0">10</span>
+              <span>إجراءات حذف الحساب والبيانات المرتبطة به</span>
+            </div>
+            {openSection === 10 ? <ChevronUp className="w-4 h-4 shrink-0 text-gray-500" /> : <ChevronDown className="w-4 h-4 shrink-0 text-gray-500" />}
+          </button>
+          {openSection === 10 && (
+            <div className="px-5 pb-5 pt-3 text-gray-700 leading-relaxed border-t border-gray-200 bg-white space-y-2">
+              <p>
+                يتيح تطبيق متجر الوقزة للمستخدم إمكانية <strong>حذف الحساب والبيانات المرتبطة به بشكل آمن وفوري</strong> مباشرة من داخل التطبيق دون الحاجة لروابط خارجية أو تواصل معقد:
+              </p>
+              <ol className="list-decimal list-inside space-y-1.5 pr-2 font-medium">
+                <li>افتح صفحة <strong>«حسابي»</strong> من القائمة أو شريط التنقل السفلي.</li>
+                <li>انتقل إلى قسم <strong>«حذف الحساب نهائياً»</strong> في أسفل الصفحة.</li>
+                <li>أدخل كلمة المرور لتأكيد الهوية واضغط على زر <strong>«تأكيد حذف حسابي»</strong>.</li>
+              </ol>
+              <p className="text-xs text-gray-500 pt-1">
+                سيتم فوراً مسح بيانات الحساب والمصادقة وإزالة السجلات المرتبطة من قاعدة البيانات.
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* Section 11 */}
+        <div className="rounded-2xl border border-gray-200 bg-gray-50/50 overflow-hidden">
+          <button
+            type="button"
+            onClick={() => toggleSection(11)}
+            className="w-full p-4 flex items-center justify-between gap-3 text-right font-bold text-gray-900 cursor-pointer hover:bg-gray-100/60 transition-colors"
+          >
+            <div className="flex items-center gap-2.5">
+              <span className="w-7 h-7 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center text-xs font-black shrink-0">11</span>
+              <span>وسائل التواصل مع إدارة التطبيق للاستفسارات</span>
+            </div>
+            {openSection === 11 ? <ChevronUp className="w-4 h-4 shrink-0 text-gray-500" /> : <ChevronDown className="w-4 h-4 shrink-0 text-gray-500" />}
+          </button>
+          {openSection === 11 && (
+            <div className="px-5 pb-5 pt-3 text-gray-700 leading-relaxed border-t border-gray-200 bg-white space-y-3">
+              <p>
+                إذا كانت لديك أي استفسارات أو ملاحظات تتعلق بسياسة الخصوصية وأمان البيانات، يمكنك التواصل معنا مباشرة من داخل التطبيق:
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2">
+                <div className="p-3 bg-emerald-50 rounded-xl border border-emerald-200 text-center space-y-1">
+                  <span className="font-bold text-emerald-900 block">رقم واتساب المباشر</span>
+                  <span className="text-xs text-emerald-800 font-mono dir-ltr block">{storeSettings.whatsapp || storeSettings.phone}</span>
+                </div>
+                <div className="p-3 bg-rose-50 rounded-xl border border-rose-200 text-center space-y-1">
+                  <span className="font-bold text-rose-950 block">الاتصال الهاتفي</span>
+                  <span className="text-xs text-rose-800 font-mono dir-ltr block">{storeSettings.phone}</span>
+                </div>
+                <div className="p-3 bg-gray-50 rounded-xl border border-gray-200 text-center space-y-1">
+                  <span className="font-bold text-gray-900 block">البريد الإلكتروني</span>
+                  <span className="text-xs text-gray-600 font-mono block truncate">{storeSettings.email}</span>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="pt-4 text-center">
+        <button
+          type="button"
+          onClick={() => setCurrentTab('account')}
+          className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-6 py-3 rounded-xl cursor-pointer shadow-xs transition-all inline-flex items-center gap-2"
+        >
+          <ArrowRight className="w-4 h-4" />
+          <span>العودة إلى إعدادات الحساب</span>
+        </button>
       </div>
     </div>
+  );
+};
 
-    <div className="space-y-4 text-xs sm:text-sm text-gray-700 leading-relaxed">
-      <div className="p-4 bg-emerald-50 rounded-2xl border border-emerald-200 text-emerald-950 font-medium whitespace-pre-line">
-        {storeSettings.privacyPolicy}
-      </div>
-
-      <h3 className="font-bold text-gray-900 text-base">1. البيانات التي نجمعها</h3>
-      <ul className="list-disc list-inside space-y-1.5 pr-2">
-        <li>معلومات التواصل (الاسم، رقم الهاتف، البريد الإلكتروني).</li>
-        <li>عناوين الشحن والتوصيل والمدينة والمنطقة.</li>
-        <li>سجل الطلبات وروابط توفير المنتجات المطلوبة.</li>
-      </ul>
-
-      <h3 className="font-bold text-gray-900 text-base">2. كيف نستخدم معلوماتك؟</h3>
-      <p>
-        تُستخدم المعلومات فقط لمعالجة الطلبات، التنسيق مع مندوبي الشحن والتوصيل، والتواصل معك لتأكيد عروض الأسعار وحالة الطلبية، دون مشاركتها إطلاقاً مع أي أطراف إعلانية غير مصرح بها.
-      </p>
-
-      <h3 className="font-bold text-gray-900 text-base">3. أمان الحسابات</h3>
-      <p>
-        نطبق معايير أمان وتشفير متقدمة عبر بنية Firebase التحتية وقواعد بيانات سحابية محصنة لمنع أي وصول غير مصرح به.
-      </p>
-    </div>
-  </div>
-);
 
 export const TermsPage: React.FC<StaticPageProps> = ({ storeSettings }) => (
   <div className="max-w-4xl mx-auto bg-white rounded-3xl p-6 sm:p-10 border border-gray-200/90 shadow-sm space-y-6 pb-12">

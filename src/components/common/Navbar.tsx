@@ -377,6 +377,11 @@ export const Navbar: React.FC<NavbarProps> = ({
           label: 'إعدادات التطبيق',
           icon: Settings,
         },
+        {
+          tab: 'privacy_policy',
+          label: 'الخصوصية والأمان',
+          icon: ShieldCheck,
+        },
       ],
     },
   ];

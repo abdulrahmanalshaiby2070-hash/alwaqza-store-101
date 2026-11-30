@@ -161,6 +161,11 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({
           label: 'إعدادات التطبيق',
           icon: Settings,
         },
+        {
+          tab: 'privacy_policy',
+          label: 'الخصوصية والأمان',
+          icon: ShieldCheck,
+        },
       ],
     },
   ];
